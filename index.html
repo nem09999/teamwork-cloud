@@ -468,7 +468,7 @@
 
 <script>
 // -- Cấu hình mặc định hệ thống, Google Apps Script & Thư mục Drive TW Teamwork
-const APP_VERSION = 'v2.4.4-local';
+const APP_VERSION = 'v2.4.4-approval-log-link';
 const DRIVE_FOLDER_ID = '1C-CshsilMjdnPznsYXhsA48_16Vg80kO';
 const DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/' + DRIVE_FOLDER_ID;
 const GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbyWo-ypyvbc1KIN3PvBuSq-FSn-mlnohvig4Jk1iMIu5sg2yJMHW9tg7jdCAZgyulHYug/exec';
@@ -1071,6 +1071,9 @@ function openDashboardAllDocsModal() {
  if (Array.isArray(ch.docs)) {
  ch.docs.forEach(d => rows.push({ project: ch.name, name: d.name, type: d.source || 'Hồ sơ dự án', link: '' }));
  }
+ if (Array.isArray(ch.approvalDocs)) {
+ ch.approvalDocs.forEach(ad => rows.push({ project: ch.name, name: `[${ad.status}] ${ad.title}`, type: 'Kho Hồ sơ trình duyệt', link: ad.link || '' }));
+ }
  });
  allMessages.filter(m => m.fileName).forEach(m => {
  const chId = String(m.scopeKey || '').replace('CH:', '');
@@ -1513,19 +1516,26 @@ function renderActiveScopeMessages() {
  }
  }
 
- // Thẻ mô phỏng Telegram 3 nút cho tờ trình phê duyệt
+ // Thẻ tương tác 3 nút cho tờ trình phê duyệt (tự ẩn 3 nút ngay khi đã xử lý khỏi trạng thái Chờ duyệt)
  let tgSimHtml = '';
  if (m.approvalId) {
  const appObj = allApprovals.find(a => a.id === m.approvalId);
  if (appObj) {
+ const isPendingApp = appObj.status === 'Chờ duyệt';
+ const canActApp = currentUser && (
+ currentUser.id === appObj.approverId ||
+ (Array.isArray(appObj.coApproverIds) && appObj.coApproverIds.includes(currentUser.id)) ||
+ isSystemAdminRole()
+ );
+ const chLinked = allChannels.find(c => c.id === (appObj.channelId || 'general'));
  tgSimHtml = `<div class="tg-sim-card">
- <div style="font-size:11px;color:#38bdf8;font-weight:700;margin-bottom:5px;">📲 Hộp thoại tương tác Telegram (Người phê duyệt & Đồng phê duyệt)</div>
- <div style="font-size:12px;margin-bottom:6px;">Trạng thái hiện tại: <strong style="color:${appObj.status==='Đã duyệt'?'#10b981':appObj.status==='Từ chối'?'#ef4444':'#fbbf24'};">${appObj.status}</strong>${appObj.note ? ' — ' + appObj.note : ''}</div>
- <div style="display:flex;gap:6px;flex-wrap:wrap;">
+ <div style="font-size:11px;color:#38bdf8;font-weight:700;margin-bottom:5px;">📲 Hộp thoại tương tác Phê duyệt (Người phê duyệt & Đồng phê duyệt)</div>
+ <div style="font-size:12px;margin-bottom:${(isPendingApp && canActApp) ? '6px' : '0'};">Trạng thái hiện tại: <strong style="color:${appObj.status==='Đã duyệt'?'#10b981':appObj.status==='Từ chối'?'#ef4444':'#fbbf24'};">${appObj.status}</strong>${appObj.note ? ' — ' + appObj.note : ''}${!isPendingApp ? ` <span style="font-size:11px;color:#6ee7b7;">• Đã lưu tại kho Hồ sơ trình duyệt (${chLinked ? chLinked.name : 'Nhóm/Dự án'})</span>` : ''}</div>
+ ${(isPendingApp && canActApp) ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">
  <button class="btn-success" style="padding:4px 10px;font-size:11px;" onclick="decideApprovalItem('${appObj.id}','Đã duyệt')">✅ Duyệt</button>
  <button class="btn-danger" style="padding:4px 10px;font-size:11px;" onclick="decideApprovalItem('${appObj.id}','Từ chối')">❌ Từ chối</button>
  <button class="btn-warning" style="padding:4px 10px;font-size:11px;" onclick="decideApprovalOtherReason('${appObj.id}')">💬 Lý do khác</button>
- </div>
+ </div>` : ''}
  </div>`;
  }
  }
@@ -2521,28 +2531,88 @@ function openApprovalModal() {
  </div>
 
  <div class="menu-divider" style="margin:14px 0;"></div>
- <div style="font-size:12px;font-weight:700;color:#94a3b8;margin-bottom:8px;">DANH SÁCH TỜ TRÌNH GẦN ĐÂY (${allApprovals.length})</div>
- <div>
- ${allApprovals.map(a => `
- <div class="staff-row">
- <div style="flex:1;">
- <strong>${a.title || a.content}</strong>
- <div style="font-size:12px;color:#94a3b8;">Người trình: ${a.requesterName} → Duyệt chính: ${a.approverName}${a.coApproverNames && a.coApproverNames.length ? ' • Đồng duyệt: ' + a.coApproverNames.join(', ') : ''}</div>
- <div style="font-size:12px;margin-top:3px;">Trạng thái: <strong style="color:${a.status==='Đã duyệt'?'#10b981':a.status==='Từ chối'?'#ef4444':'#fbbf24'};">${a.status}</strong>${a.note ? ' — ' + a.note : ''}</div>
- </div>
- <div style="display:flex;gap:5px;flex-wrap:wrap;">
- <button class="btn-success" style="padding:4px 9px;font-size:11px;" onclick="decideApprovalItem('${a.id}','Đã duyệt')">Duyệt</button>
- <button class="btn-danger" style="padding:4px 9px;font-size:11px;" onclick="decideApprovalItem('${a.id}','Từ chối')">Từ chối</button>
- <button class="btn-warning" style="padding:4px 9px;font-size:11px;" onclick="decideApprovalOtherReason('${a.id}')">Lý do khác</button>
- </div>
- </div>
- `).join('')}
+ <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 12px;background:#0f172a;border:1px solid #334155;border-radius:10px;">
+ <span style="font-size:12px;color:#94a3b8;">Tra cứu toàn bộ tờ trình đã trình (đã duyệt, từ chối, lý do khác, chờ duyệt):</span>
+ <a href="javascript:void(0)" onclick="openApprovalLogModal('ALL')" style="color:#60a5fa;font-size:12.5px;font-weight:700;text-decoration:underline;">📋 Nhật ký các tờ trình đã trình (${allApprovals.length}) →</a>
  </div>
  </div>
  </div>
  `;
  renderCoSubmitterTable();
  renderCoApproverTable();
+}
+
+// -- Hộp thoại Nhật ký các tờ trình đã trình (lọc theo Tất cả / Đã duyệt / Từ chối / Lý do khác / Chờ duyệt)
+function openApprovalLogModal(filterStatus = 'ALL') {
+ const counts = {
+ ALL: allApprovals.length,
+ PENDING: allApprovals.filter(a => a.status === 'Chờ duyệt').length,
+ APPROVED: allApprovals.filter(a => a.status === 'Đã duyệt').length,
+ REJECTED: allApprovals.filter(a => a.status === 'Từ chối').length,
+ OTHER: allApprovals.filter(a => a.status !== 'Chờ duyệt' && a.status !== 'Đã duyệt' && a.status !== 'Từ chối').length
+ };
+ const filtered = allApprovals.filter(a => {
+ if (filterStatus === 'PENDING') return a.status === 'Chờ duyệt';
+ if (filterStatus === 'APPROVED') return a.status === 'Đã duyệt';
+ if (filterStatus === 'REJECTED') return a.status === 'Từ chối';
+ if (filterStatus === 'OTHER') return a.status !== 'Chờ duyệt' && a.status !== 'Đã duyệt' && a.status !== 'Từ chối';
+ return true;
+ });
+
+ const tabBtn = (code, label) => {
+ const active = filterStatus === code;
+ return `<button type="button" class="${active ? 'btn-primary' : 'btn-secondary'}" style="padding:5px 10px;font-size:11.5px;" onclick="openApprovalLogModal('${code}')">${label}</button>`;
+ };
+
+ document.getElementById('dynamicModalRoot').innerHTML = `
+ <div class="modal-backdrop" onclick="if(event.target===this)closeDynamicModal()">
+ <div class="modal-card" style="max-width:780px;">
+ <div class="modal-head">
+ <h3>📋 Nhật ký các tờ trình đã trình (${filtered.length})</h3>
+ <div style="display:flex;gap:6px;align-items:center;">
+ <button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px;" onclick="openApprovalModal()">← Quay lại Trình phê duyệt</button>
+ <button type="button" class="btn-secondary" onclick="closeDynamicModal()">✕</button>
+ </div>
+ </div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+ ${tabBtn('ALL', `Tất cả (${counts.ALL})`)}
+ ${tabBtn('APPROVED', `Đã duyệt (${counts.APPROVED})`)}
+ ${tabBtn('REJECTED', `Từ chối (${counts.REJECTED})`)}
+ ${tabBtn('OTHER', `Lý do khác (${counts.OTHER})`)}
+ ${tabBtn('PENDING', `Chờ duyệt (${counts.PENDING})`)}
+ </div>
+ <div>
+ ${filtered.length ? filtered.map((a, idx) => {
+ const isPending = a.status === 'Chờ duyệt';
+ const canDecide = currentUser && (
+ currentUser.id === a.approverId ||
+ (Array.isArray(a.coApproverIds) && a.coApproverIds.includes(currentUser.id)) ||
+ isSystemAdminRole()
+ );
+ const stColor = a.status === 'Đã duyệt' ? '#10b981' : a.status === 'Từ chối' ? '#ef4444' : isPending ? '#fbbf24' : '#38bdf8';
+ const chObj = allChannels.find(c => c.id === (a.channelId || 'general'));
+ return `
+ <div class="staff-row">
+ <div style="flex:1;min-width:240px;">
+ <div><span style="color:#94a3b8;font-size:11.5px;">#${idx + 1} • ${chObj ? chObj.name : (a.channelName || 'Phòng Điều Hành Chung')}</span></div>
+ <strong>${a.title || a.content}</strong>
+ <div style="font-size:12px;color:#94a3b8;margin-top:2px;">Người trình: ${a.requesterName} → Duyệt chính: ${a.approverName}${a.coApproverNames && a.coApproverNames.length ? ' • Đồng duyệt: ' + a.coApproverNames.join(', ') : ''}</div>
+ ${a.content && a.title ? `<div style="font-size:12px;color:#cbd5e1;margin-top:3px;">${a.content}</div>` : ''}
+ <div style="font-size:12px;margin-top:4px;">Trạng thái: <strong style="color:${stColor};">${a.status}</strong>${a.note ? ' — ' + a.note : ''}</div>
+ ${a.link ? `<div style="font-size:11.5px;margin-top:3px;"><a href="${a.link}" target="_blank" style="color:#60a5fa;">Mở hồ sơ đính kèm ↗</a></div>` : ''}
+ </div>
+ ${(isPending && canDecide) ? `<div style="display:flex;gap:5px;flex-wrap:wrap;">
+ <button class="btn-success" style="padding:4px 9px;font-size:11px;" onclick="decideApprovalItem('${a.id}','Đã duyệt')">Duyệt</button>
+ <button class="btn-danger" style="padding:4px 9px;font-size:11px;" onclick="decideApprovalItem('${a.id}','Từ chối')">Từ chối</button>
+ <button class="btn-warning" style="padding:4px 9px;font-size:11px;" onclick="decideApprovalOtherReason('${a.id}')">Lý do khác</button>
+ </div>` : `<div style="font-size:11px;color:${isPending ? '#fbbf24' : '#6ee7b7'};font-weight:600;">${isPending ? '⏳ Đang chờ duyệt' : '📁 Đã lưu kho Hồ sơ trình duyệt'}</div>`}
+ </div>
+ `;
+ }).join('') : '<p style="font-size:13px;color:#94a3b8;">Không có tờ trình nào trong mục này.</p>'}
+ </div>
+ </div>
+ </div>
+ `;
 }
 
 // -- Thêm / Xóa / Xóa trắng Thành viên cùng trình
@@ -2639,9 +2709,13 @@ async function submitApprovalRequest() {
  const approver = allUsers.find(u => u.id === approverId);
  if (!title || !content || !approver) return TWDialog.alert('Trình phê duyệt hồ sơ / đề xuất', 'Vui lòng nhập Tiêu đề, Nội dung đề xuất và chọn Người phê duyệt chính.');
 
+ const targetChannelId = activeScope.type === 'CHANNEL' ? activeScope.id : 'general';
+ const targetChannelObj = allChannels.find(c => c.id === targetChannelId);
  const coApproverNames = tempApprovalCoIds.map(id => formatWorkDisplayName(allUsers.find(u => u.id === id))).filter(Boolean);
  const newApp = {
  id: 'app_' + Date.now(),
+ channelId: targetChannelId,
+ channelName: targetChannelObj ? targetChannelObj.name : 'Phòng Điều Hành Chung',
  title,
  content,
  link,
@@ -2687,20 +2761,53 @@ async function submitApprovalRequest() {
  openApprovalModal();
 }
 
-// -- Xử lý Duyệt / Từ chối / Lý do khác
+// -- Lưu hồ sơ trình duyệt đã xử lý vào kho Hồ sơ trình duyệt của Nhóm / Dự án tương ứng
+function archiveApprovalToProjectDossier(item) {
+ if (!item) return;
+ const targetChId = item.channelId || (activeScope.type === 'CHANNEL' ? activeScope.id : 'general');
+ const ch = allChannels.find(c => c.id === targetChId) || allChannels[0];
+ if (!ch) return;
+ item.channelId = ch.id;
+ item.channelName = ch.name;
+ if (!Array.isArray(ch.approvalDocs)) ch.approvalDocs = [];
+ const archiveRecord = {
+ id: 'appdoc_' + item.id,
+ approvalId: item.id,
+ title: item.title || item.content,
+ content: item.content || '',
+ link: item.link || DRIVE_FOLDER_URL,
+ requesterName: item.requesterName || '',
+ approverName: item.approverName || '',
+ decidedBy: currentUser ? formatWorkDisplayName(currentUser) : (item.approverName || ''),
+ decidedAt: new Date().toLocaleString('vi-VN'),
+ status: item.status,
+ note: item.note || ''
+ };
+ const existIdx = ch.approvalDocs.findIndex(x => x.approvalId === item.id);
+ if (existIdx >= 0) ch.approvalDocs[existIdx] = archiveRecord;
+ else ch.approvalDocs.unshift(archiveRecord);
+ item.archivedInChannelId = ch.id;
+ item.archivedAt = archiveRecord.decidedAt;
+}
+
+// -- Xử lý Duyệt / Từ chối / Lý do khác -> tự ẩn 3 nút & lưu vào kho Hồ sơ trình duyệt của dự án/nhóm
 async function decideApprovalItem(appId, decision, note = '') {
  const item = allApprovals.find(a => a.id === appId);
  if (!item) return;
  item.status = decision;
  if (note) item.note = note;
+ archiveApprovalToProjectDossier(item);
  persistLocalState();
  updateHeaderBadges();
  renderActiveScopeMessages();
- const msgText = `[KẾT QUẢ PHÊ DUYỆT: ${decision.toUpperCase()}] ${item.title || item.content}\n• Người xử lý: ${formatWorkDisplayName(currentUser)}${note ? '\n• Ghi chú / Lý do: ' + note : ''}`;
- sendChatMessage({ text: msgText });
+ renderChannelResources();
+ const chTarget = allChannels.find(c => c.id === item.channelId);
+ const msgText = `[KẾT QUẢ PHÊ DUYỆT: ${decision.toUpperCase()}] ${item.title || item.content}\n• Dự án / Nhóm: ${chTarget ? chTarget.name : (item.channelName || 'Phòng Điều Hành Chung')}\n• Người xử lý: ${formatWorkDisplayName(currentUser)}${note ? '\n• Ghi chú / Lý do: ' + note : ''}\n• Lưu trữ: Đã lưu tại kho Hồ sơ trình duyệt của dự án/nhóm`;
+ sendChatMessage({ scopeKey: 'CH:' + (item.channelId || 'general'), text: msgText });
  await notifyUsersViaTelegram([item.requesterId, item.approverId, ...(item.coApproverIds || [])], 'send_telegram', (cid) => ({ chat_id: cid, text: msgText }));
- writeAuditLog('Phê duyệt tờ trình', `${currentUser.full_name} chọn ${decision} cho "${item.title || item.content}"`);
+ writeAuditLog('Phê duyệt tờ trình', `${currentUser.full_name} chọn ${decision} và lưu kho Hồ sơ trình duyệt cho "${item.title || item.content}"`);
  if (document.getElementById('appTitleInput')) openApprovalModal();
+ else if (document.querySelector('#dynamicModalRoot h3') && document.querySelector('#dynamicModalRoot h3').textContent.includes('Nhật ký các tờ trình')) openApprovalLogModal('ALL');
 }
 async function decideApprovalOtherReason(appId) {
  const reason = await TWDialog.prompt('Đề nghị nhập lý do khác / Ý kiến chỉ đạo', 'Nhập nội dung Lý do khác hoặc ý kiến chỉ đạo bổ sung:', '', 'Nhập ý kiến chỉ đạo...');
@@ -4717,6 +4824,24 @@ function renderChannelResources() {
  const scopeKey = getCurrentScopeKey();
  const ch = activeScope.type === 'CHANNEL' ? allChannels.find(c => c.id === activeScope.id) : null;
  let html = '';
+ if (ch) {
+ const approvedList = (Array.isArray(ch.approvalDocs) && ch.approvalDocs.length)
+ ? ch.approvalDocs
+ : allApprovals.filter(a => a.status !== 'Chờ duyệt' && (a.channelId === ch.id || (!a.channelId && ch.id === 'general')));
+ html += `<div class="file-item" style="border-color:#10b981;background:rgba(16,185,129,0.08);">
+ <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+ <strong style="color:#6ee7b7;">📁 Kho Hồ sơ trình duyệt (${approvedList.length})</strong>
+ </div>
+ ${approvedList.length ? approvedList.map(ad => `
+ <div style="padding:6px 0;border-top:1px solid rgba(51,65,85,0.7);font-size:11.5px;">
+ <div style="font-weight:700;color:#f8fafc;">${ad.title || ad.content}</div>
+ <div style="color:#94a3b8;">Trạng thái: <strong style="color:${ad.status==='Đã duyệt'?'#10b981':ad.status==='Từ chối'?'#ef4444':'#fbbf24'};">${ad.status}</strong> • Duyệt bởi: ${ad.decidedBy || ad.approverName}</div>
+ ${ad.note ? `<div style="color:#cbd5e1;">Ghi chú: ${ad.note}</div>` : ''}
+ ${ad.link ? `<div><a href="${ad.link}" target="_blank" style="color:#60a5fa;">Mở hồ sơ đính kèm ↗</a></div>` : ''}
+ </div>
+ `).join('') : '<div style="font-size:11px;color:#94a3b8;">Chưa có hồ sơ trình duyệt nào đã xử lý trong nhóm/dự án này.</div>'}
+ </div>`;
+ }
  if (ch && ch.link) {
  html += `<div class="file-item"><strong>Link hồ sơ dự án</strong><div style="font-size:11px;margin-top:3px;word-break:break-all;"><a href="${ch.link}" target="_blank" style="color:#60a5fa;">${ch.link}</a></div></div>`;
  }
