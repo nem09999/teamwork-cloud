@@ -1,0 +1,8 @@
+# TeamWork Cloud — PIN gateway candidate
+Status: development only, not released. Existing GAS V7.2 and webhook Worker unchanged; main Index remains offline containment.
+This replaces the earlier email Auth pilot direction, not the existing database. No migration applied. No credentials embedded.
+- SQL adds isolated credentials/session tables and service_role-only RPCs. Existing task/user grants and records untouched. Requires extensions.crypt (pgcrypto); validate on target in rollback transaction first. Enrollment requires secure issuance of unique PINs >=6 digits, bcrypt cost >=12, username uniqueness validation, revocation/rotation process; do not migrate demo 1234 or copy plaintext from local browser.
+- Gateway must be hosted on dedicated approved Cloudflare Worker with secret SUPABASE_SERVER_KEY and LOGIN_LIMITER binding; do not store key in HTML or commit it. Candidate currently expects same-origin API; static serving/binding and origin/CORS need target configuration.
+- Candidate UI is a task-list slice only, not full Index. No migration of channels, approvals, admin, attachments, task creation, notifications, or backup. Preserve existing UI until integration is validated. Telegram callbacks use existing GAS and mapped UUID; end-to-end on isolated test task still pending. No outgoing Telegram from this candidate.
+- Test: node --test gateway.test.mjs (mock RPC, no live calls); node --check gateway.mjs.
+- Before release: test live PostgreSQL privilege/isolation and concurrent actions, real session/logout, real Telegram callback & UI refresh, secure enrollment and credential recovery, full Index feature parity, independent review and rollback. Never reopen anon/auth table grants.
