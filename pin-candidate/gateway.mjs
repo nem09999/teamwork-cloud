@@ -13,9 +13,10 @@ export default {async fetch(req,env){
  if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
  if(req.method!=='POST')return out(405,{ok:false});
  if(!['/api/login','/api/enroll','/api/tasks','/api/action','/api/logout'].includes(path))return out(404,{ok:false});
- if(!env.SUPABASE_SERVER_KEY||!env.LOGIN_LIMITER)return out(503,{ok:false});
+ if(!env.SUPABASE_SERVER_KEY||!env.LOGIN_LIMITER){console.warn('TW_PIN_CONFIG_MISSING',{keyPresent:Boolean(env.SUPABASE_SERVER_KEY),limiterPresent:Boolean(env.LOGIN_LIMITER)});return out(503,{ok:false});}
  async function rpc(name,body){
-  const r=await fetch('https://fswvvriiqgkshkpqnahb.supabase.co/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:env.SUPABASE_SERVER_KEY,'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'error'});
+  let r; try {r=await fetch('https://fswvvriiqgkshkpqnahb.supabase.co/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:env.SUPABASE_SERVER_KEY,'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'error'});}catch(_){console.warn('TW_PIN_RPC_TRANSPORT');throw Object.assign(new Error('RPC_TRANSPORT'),{status:503});}
+  if(!r.ok){console.warn('TW_PIN_RPC_STATUS',r.status);}
   if(!r.ok)throw Object.assign(new Error('RPC_FAILED'),{status:r.status===401||r.status===403?403:r.status>=500?503:409});
   return r.json();
  }
@@ -43,5 +44,5 @@ export default {async fetch(req,env){
   if(typeof body.id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(body.id)||typeof body.status!=='string'||!(body.expected_note===null||typeof body.expected_note==='string')||typeof body.note!=='string'||body.note.length>1000||!['ACCEPT','REJECT','COMPLETE','NOTE'].includes(body.action))return out(400,{ok:false});
   const data=await rpc('tw_pin_action',{p_token_hash,p_id:body.id,p_expected_status:body.status,p_expected_note:body.expected_note,p_action:body.action,p_note:body.note});
   return Array.isArray(data)&&data.length===1&&data[0].id===body.id?out(200,{ok:true,data}):out(502,{ok:false});
- }catch(e){return out(e instanceof SyntaxError?400:e.status||503,{ok:false});}
+ }catch(e){if(!(e instanceof SyntaxError)&&!e.status)console.warn('TW_PIN_RUNTIME_FAILURE');return out(e instanceof SyntaxError?400:e.status||503,{ok:false});}
 }};
