@@ -471,7 +471,7 @@
 const APP_VERSION = 'v2.4.4-approval-log-link';
 const DRIVE_FOLDER_ID = '1C-CshsilMjdnPznsYXhsA48_16Vg80kO';
 const DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/' + DRIVE_FOLDER_ID;
-const GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbyWo-ypyvbc1KIN3PvBuSq-FSn-mlnohvig4Jk1iMIu5sg2yJMHW9tg7jdCAZgyulHYug/exec';
+const GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycby9X0qZYwzWQHRZ3pgitiNrPLfpOMf7TGfPTkX51TiFUhLXs5SXPs0SLTyfUSeKRvu_0w/exec';
 const TELEGRAM_BOT_USERNAME = 'TeamWorkApprovalBot';
 
 
@@ -1487,7 +1487,7 @@ function renderActiveScopeMessages() {
  ${isAssignee ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">
  <button class="btn-success" style="padding:4px 10px;font-size:11.5px;" onclick="completeAssignedTask('${tObj.id}')">Hoàn thành công việc</button>
  <button class="btn-warning" style="padding:4px 10px;font-size:11.5px;" onclick="openTaskExtensionModal('${tObj.id}')">Gia hạn</button>
- <button class="btn-secondary" style="padding:4px 10px;font-size:11.5px;" onclick="feedbackAssignedTask('${tObj.id}')">Phản hồi khác</button>
+ <button class="btn-secondary" style="padding:4px 10px;font-size:11.5px;" onclick="feedbackAssignedTask('${tObj.id}')">Lý do khác</button>
  </div>` : ''}
  </div>`;
  } else {
