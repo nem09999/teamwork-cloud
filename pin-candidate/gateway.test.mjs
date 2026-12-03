@@ -20,3 +20,12 @@ test('gateway authorization and request protocol',async()=>{
  assert.equal((await gateway.fetch(req('login',{username:'x',pin:'123456'}),{SITE_ORIGIN:origin})).status,503);
  assert.equal((await gateway.fetch(req('action',{id:'12345678-1234-1234-1234-123456789012',status:'PENDING',expected_note:null,note:'',action:'ACCEPT'},{Authorization:'Bearer '+bearer}),env)).status,502);
 });
+test('one-time enrollment gateway hashes code and rejects invalid requests',async()=>{
+ let called;globalThis.fetch=async(url,init)=>{called={url,body:JSON.parse(init.body)};return Response.json(true);};
+ const code='b'.repeat(64);
+ assert.equal((await gateway.fetch(req('enroll',{code:'bad',pin:'528193'}),env)).status,400);
+ assert.equal((await gateway.fetch(req('enroll',{code,pin:'1234'}),env)).status,400);
+ assert.equal((await gateway.fetch(req('enroll',{code,pin:'528193'}),env)).status,200);
+ assert.match(called.url,/tw_pin_enroll$/);assert.notEqual(called.body.p_code_hash,code);
+ assert.equal((await gateway.fetch(req('enroll',{code,pin:'528193'}),{...env,LOGIN_LIMITER:{limit:async()=>({success:false})}})).status,429);
+});
