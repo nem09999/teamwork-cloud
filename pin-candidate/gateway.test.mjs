@@ -29,3 +29,13 @@ test('one-time enrollment gateway hashes code and rejects invalid requests',asyn
  assert.match(called.url,/tw_pin_enroll$/);assert.notEqual(called.body.p_code_hash,code);
  assert.equal((await gateway.fetch(req('enroll',{code,pin:'528193'}),{...env,LOGIN_LIMITER:{limit:async()=>({success:false})}})).status,429);
 });
+
+test('upstream redirect is never followed and transport errors are masked',async()=>{
+ let calls=0;globalThis.fetch=async(url,init)=>{calls++;assert.equal(init.redirect,'manual');return new Response(null,{status:302,headers:{Location:'https://untrusted.example/'}});};
+ const r=await gateway.fetch(req('tasks',{}, {Authorization:'Bearer '+bearer}),env);
+ assert.equal(r.status,503);assert.equal(calls,1);assert.deepEqual(await r.json(),{ok:false});
+ globalThis.fetch=async()=>{throw new TypeError('fixture sensitive details');};
+ assert.equal((await gateway.fetch(req('tasks',{}, {Authorization:'Bearer '+bearer}),env)).status,503);
+ globalThis.fetch=async()=>new Response(null,{status:403});
+ assert.equal((await gateway.fetch(req('tasks',{}, {Authorization:'Bearer '+bearer}),env)).status,403);
+});
