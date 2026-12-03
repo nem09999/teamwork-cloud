@@ -1,0 +1,4 @@
+# TG-01 live receipt
+Pilot a4134d8a; Dec 4 2026 Vietnam time. Scope: existing Admin recipient explicitly approved by owner; no credential activation, no change to webhook, DB grants, or main Index.
+Fixture UUID `7d073e9f-4953-47fa-9c1a-1915078c82c1`, label `[TWP TEST] XAC NHAN TG-01`. Created via SQL, readback PENDING, owner mapped true. At 00:12:11 GAS existing Telegram sender returned ok=true, messageIdPresent=true. Recipient reported clicking Xác nhận. SQL readback same UUID IN_PROGRESS, CONFIRMATION_NOTE_PRESENT, fixture_count=1. No real business record used. Chat ID and message ID not included.
+Result: Telegram -> Supabase real callback PASS; Telegram -> pilot web UI NOT RUN (requires server PIN Admin; no activation authorized). Web -> Telegram NOT RUN (pilot no outgoing route). Duplicate same update not tested live; one row exists but that alone cannot prove replay idempotence. Fixture retained until verification/approved cleanup. RELEASE_BLOCKED.
