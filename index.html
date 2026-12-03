@@ -2828,10 +2828,10 @@ function openExportSaveDialog() {
  <div class="form-group">
  <label>Chọn nơi lưu tệp</label>
  <select id="exportDestSelect">
- <option value="DRIVE">☁️ Google Drive — Thư mục TW Teamwork (Mặc định)</option>
+ <option value="DRIVE" disabled>☁️ Google Drive — Thư mục TW Teamwork — chưa kết nối</option>
  <option value="LOCAL">💻 Máy tính (Thư mục Downloads)</option>
- <option value="ONEDRIVE">☁️ OneDrive</option>
- <option value="ICLOUD">☁️ iCloud Drive</option>
+ <option value="ONEDRIVE" disabled>☁️ OneDrive — chưa kết nối</option>
+ <option value="ICLOUD" disabled>☁️ iCloud Drive — chưa kết nối</option>
  </select>
  </div>
  <div class="form-group">
@@ -2865,7 +2865,7 @@ async function executeExportSaveReport() {
  'Trạng thái': t.status === 'DONE' ? 'Hoàn thành' : (t.status === 'IN_PROGRESS' ? 'Đang thực hiện' : 'Chưa làm')
  }));
 
- if (dest === 'DRIVE') {
+ if (dest !== 'LOCAL') {
  return TWDialog.alert('Xuất báo cáo','Chưa lưu Drive: bản Local chỉ hỗ trợ tải xuống thiết bị.');
  } else if (fmt === 'XLSX' && typeof XLSX !== 'undefined') {
  const ws = XLSX.utils.json_to_sheet(rows);
@@ -2915,11 +2915,11 @@ function openBackupModal() {
  <div class="form-group">
  <label>Nơi lưu sao lưu</label>
  <select id="backupDestSelect">
- <option value="DRIVE">☁️ Google Drive — TW Teamwork (Mặc định)</option>
+ <option value="DRIVE" disabled>☁️ Google Drive — TW Teamwork — chưa kết nối</option>
  <option value="LOCAL">💻 Máy tính (.json)</option>
- <option value="ONEDRIVE">☁️ OneDrive</option>
- <option value="ICLOUD">☁️ iCloud</option>
- <option value="OTHER_CLOUD">☁️ Cloud khác</option>
+ <option value="ONEDRIVE" disabled>☁️ OneDrive — chưa kết nối</option>
+ <option value="ICLOUD" disabled>☁️ iCloud — chưa kết nối</option>
+ <option value="OTHER_CLOUD" disabled>☁️ Cloud khác — chưa kết nối</option>
  </select>
  </div>
  </div>
@@ -2977,7 +2977,7 @@ function openBackupModal() {
  <label>Nơi lấy tệp phục hồi (Chỉ Quản trị hệ thống)</label>
  <select id="restoreSourceSelect" ${canRestoreSystemData()?'':'disabled'}>
  <option value="LOCAL">💻 Tệp từ máy tính (.json)</option>
- <option value="DRIVE">☁️ Tệp từ Google Drive — TW Teamwork</option>
+ <option value="DRIVE" disabled>☁️ Tệp từ Google Drive — TW Teamwork — chưa kết nối</option>
  </select>
  </div>
  <div class="form-group">
@@ -3017,6 +3017,7 @@ async function executeBackupOrSaveSchedule() {
  const scope = document.getElementById('backupScopeSelect').value;
  const dest = document.getElementById('backupDestSelect').value;
  const mode = document.querySelector('input[name="backupModeRadio"]:checked')?.value || 'NOW';
+ if(dest!=='LOCAL') return TWDialog.alert('Sao lưu','Chỉ lưu trên thiết bị.');
  if (!canBackupScope(scope)) return TWDialog.alert('Sao lưu dữ liệu hệ thống', 'Vai trò của bạn không được phép sao lưu phạm vi Hệ thống.');
 
  if (mode === 'SCHEDULE') {
