@@ -1,0 +1,3 @@
+# Cloud pilot — not released
+Existing local-mode index is isolated from Telegram. New Cloud work must use verified Supabase Auth accounts and explicit private UUID identity mapping; no anonymous read/write, no PIN exposure, no service key in browser.
+Migration provides only a user's own task list and state transitions with compare-and-set. It intentionally does not grant create/admin/channel/approval privileges. Requires live schema checks, independent SQL review, rollback test with two distinct mapped test identities, authenticated UI and real Telegram workflow before release. No identity mapping is inferred from names or username; admin onboarding is explicitly verified. Existing 4 users/tasks preserved.
