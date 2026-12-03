@@ -21,7 +21,7 @@ declare c tw_pin_private.credentials%rowtype;
 begin
  if p_username is null or length(p_username) not between 1 and 80 or p_pin is null or p_pin !~ '^[0-9]{6,12}$' or p_token_hash is null or p_token_hash !~ '^[a-f0-9]{64}$' then return false; end if;
  select cr.* into strict c from tw_pin_private.credentials cr join public.team_users u on u.id=cr.user_id
- where lower(u.username)=lower(p_username) and cr.enabled for update of cr;
+ where lower(trim(u.username))=lower(trim(p_username)) and cr.enabled for update of cr;
  if c.blocked_until > clock_timestamp() then return false; end if;
  if extensions.crypt(p_pin,c.pin_hash) is distinct from c.pin_hash then
    update tw_pin_private.credentials set failures=case when c.blocked_until is not null then 1 else c.failures+1 end,
