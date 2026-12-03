@@ -1,0 +1,9 @@
+name = "teamwork-cloud-pin-candidate"
+main = "gateway.mjs"
+compatibility_date = "2026-12-03"
+[assets]
+directory = "./assets"
+binding = "ASSETS"
+run_worker_first = true
+# SITE_ORIGIN, LOGIN_LIMITER and SUPABASE_SERVER_KEY required before deployment.
+# Deliberately no production secret, deployment account or rate limiter namespace ID.
