@@ -15,7 +15,8 @@ export default {async fetch(req,env){
  if(!['/api/login','/api/enroll','/api/tasks','/api/action','/api/logout'].includes(path))return out(404,{ok:false});
  if(!env.SUPABASE_SERVER_KEY||!env.LOGIN_LIMITER){console.warn('TW_PIN_CONFIG_MISSING',{keyPresent:Boolean(env.SUPABASE_SERVER_KEY),limiterPresent:Boolean(env.LOGIN_LIMITER)});return out(503,{ok:false});}
  async function rpc(name,body){
-  let r; try {r=await fetch('https://fswvvriiqgkshkpqnahb.supabase.co/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:env.SUPABASE_SERVER_KEY,'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'error'});}catch(_){console.warn('TW_PIN_RPC_TRANSPORT');throw Object.assign(new Error('RPC_TRANSPORT'),{status:503});}
+  let r; try {r=await fetch('https://fswvvriiqgkshkpqnahb.supabase.co/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:env.SUPABASE_SERVER_KEY,'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'manual'});}catch(e){const kind=e?.name==='TypeError'?'TYPE_ERROR':e?.name==='AbortError'?'ABORT':'OTHER';console.warn('TW_PIN_RPC_TRANSPORT',kind);throw Object.assign(new Error('RPC_TRANSPORT'),{status:503});}
+  if(r.status>=300&&r.status<400){console.warn('TW_PIN_RPC_REDIRECT',r.status);throw Object.assign(new Error('RPC_REDIRECT_BLOCKED'),{status:503});}
   if(!r.ok){console.warn('TW_PIN_RPC_STATUS',r.status);}
   if(!r.ok)throw Object.assign(new Error('RPC_FAILED'),{status:r.status===401||r.status===403?403:r.status>=500?503:409});
   return r.json();
