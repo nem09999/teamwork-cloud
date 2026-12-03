@@ -13,6 +13,7 @@ returns text language plpgsql security invoker set search_path='' as $$
 declare v_code text;
 begin
  if not exists(select 1 from public.team_users u where u.id=p_user_id and u.username is not null and length(trim(u.username))>0 and (select count(*) from public.team_users x where lower(trim(x.username))=lower(trim(u.username)))=1) then raise exception 'INVALID_IDENTITY'; end if;
+ perform pg_advisory_xact_lock(hashtextextended(p_user_id::text,7321));
  v_code=encode(extensions.gen_random_bytes(32),'hex');
  insert into tw_pin_private.enrollments(user_id,code_hash,expires_at)
  values(p_user_id,encode(extensions.digest(v_code,'sha256'),'hex'),clock_timestamp()+interval '30 minutes')
@@ -25,6 +26,9 @@ returns boolean language plpgsql security definer set search_path='' as $$
 declare v_user uuid;
 begin
  if p_code_hash is null or p_code_hash !~ '^[a-f0-9]{64}$' or p_pin is null or p_pin !~ '^[0-9]{6,12}$' or p_pin ~ '^([0-9])\1+$' or p_pin in ('123456','654321','1234567','12345678','123456789','1234567890','012345','000000') then return false; end if;
+ select e.user_id into v_user from tw_pin_private.enrollments e where e.code_hash=p_code_hash and e.expires_at>clock_timestamp();
+ if not found then return false; end if;
+ perform pg_advisory_xact_lock(hashtextextended(v_user::text,7321));
  delete from tw_pin_private.enrollments e where e.code_hash=p_code_hash and e.expires_at>clock_timestamp() returning e.user_id into v_user;
  if not found then return false; end if;
  insert into tw_pin_private.credentials(user_id,pin_hash,enabled,failures,blocked_until)
@@ -35,4 +39,13 @@ begin
 end $$;
 revoke all on function public.tw_pin_enroll(text,text) from public,anon,authenticated,service_role;
 grant execute on function public.tw_pin_enroll(text,text) to service_role;
+create function tw_pin_private.revoke_identity(p_user_id uuid)
+returns void language plpgsql security invoker set search_path='' as $$
+begin
+ perform pg_advisory_xact_lock(hashtextextended(p_user_id::text,7321));
+ delete from tw_pin_private.enrollments where user_id=p_user_id;
+ update tw_pin_private.credentials set enabled=false where user_id=p_user_id;
+ delete from tw_pin_private.sessions where user_id=p_user_id;
+end $$;
+revoke all on function tw_pin_private.revoke_identity(uuid) from public,anon,authenticated,service_role;
 commit;
