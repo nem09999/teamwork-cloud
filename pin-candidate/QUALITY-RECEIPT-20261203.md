@@ -1,0 +1,8 @@
+# Quality receipt — 2026-12-03
+Candidate branch feature/pin-gateway-20261203; enrollment delta commit 731eae3b2696d5acd8e41bae8d9173779a361b31.
+- Independent reviewer (separate agent): SQL 003 sha256 5a7748dd69f2cad872f6d3768db479cc7393c10e46908a91661720353be3b00c; rollback test sha256 ad154da40407cc3d8a2fed72c20366efb9f5fc8561dc5f2f47781a087a9cdcfd. Static review PASS, gateway enrollment negative tests PASS, live test previously NOT_RUN.
+- Supabase SQL Editor actual target preflight: users=4, tasks=4, mapped=4, pin schema absent, pgcrypto in extensions, noninternal task triggers=0, admin pending=1, user1 tasks=2.
+- Actual rollback transaction created SQL candidate schema/functions, exercised two fixture enrollment/login identities, weak PIN rejection, one-use enrollment replay, cross-user reads/write rejection with valid oracle, logout, lockout, revoke. Visible result PIN_ROLLBACK_TEST_PASS.
+- Post-run readback: users=4, tasks=4, mapped=4, pin_schema=false, pin_rpc=false, anon/auth direct SELECT on both tables=false, admin_pending=1. No migration committed or real PIN issued.
+- Local node suite 2/2 groups PASS; all 9 candidate files readback matched GitHub.
+- G0 scope PASS; G1 candidate PASS; G2 partial (SQL + mocked gateway, full Index and Telegram E2E NOT_RUN); G3 partial (live SQL rollback PASS, actual endpoint and concurrency NOT_RUN); G4 independent static/mocks PASS limited; G5 actual Worker/UI NOT_RUN; G6 RELEASE_BLOCKED. Need restricted production RPC grant approval, Worker config/secret approval, secure user enrollment, full feature parity and E2E. No public table grants.
