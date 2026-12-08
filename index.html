@@ -231,6 +231,7 @@
 .tw3-card button[hidden] { display:none; }
 #tw3Home button:focus-visible,#tw3Nav button:focus-visible { outline:2px solid var(--tw3-gold); outline-offset:2px; }
 #leftSystemDrawer { top:var(--tw3-top,56px); }
+#leftDrawerBackdrop { top:var(--tw3-header,56px); }
 #mainBody { min-height:0; }
 @media(max-width:1000px) {.tw3-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:860px) {
@@ -361,7 +362,7 @@
 <div id="appShell" class="hidden">
  <header id="topHeader">
  <div class="header-left">
- <button class="btn-secondary" onclick="toggleLeftSystemDrawer(event)" title="Quản trị hệ thống & Bảng điều hướng nhanh tổng quan">☰</button>
+ <button class="btn-secondary" onclick="toggleLeftSystemDrawer(event)" aria-label="Mở hoặc đóng điều hướng và quản trị" aria-controls="leftSystemDrawer" aria-expanded="false" title="Quản trị hệ thống & Bảng điều hướng nhanh tổng quan">☰</button>
  <span class="app-logo tw-brand-wrap"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMzIgNzAiPgo8ZGVmcz4KIDxsaW5lYXJHcmFkaWVudCBpZD0iZmFjZSIgeDI9IjAiIHkyPSIxIiBncmFkaWVudFVuaXRzPSJvYmplY3RCb3VuZGluZ0JveCI+PHN0b3Agc3RvcC1jb2xvcj0iI2ZmZjBjNyIvPjxzdG9wIG9mZnNldD0iLjI4IiBzdG9wLWNvbG9yPSIjZWFjNDhkIi8+PHN0b3Agb2Zmc2V0PSIuNTIiIHN0b3AtY29sb3I9IiNmNmRiYTgiLz48c3RvcCBvZmZzZXQ9Ii43OCIgc3RvcC1jb2xvcj0iI2JkODE0YiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2U5YmQ4NiIvPjwvbGluZWFyR3JhZGllbnQ+CiA8bGluZWFyR3JhZGllbnQgaWQ9InJpbSI+PHN0b3Agc3RvcC1jb2xvcj0iI2ZmZjRkNiIvPjxzdG9wIG9mZnNldD0iLjQ4IiBzdG9wLWNvbG9yPSIjYWM3MzQyIi8+PHN0b3Agb2Zmc2V0PSIuNyIgc3RvcC1jb2xvcj0iI2ZmZTRhYyIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzg3NTEyOCIvPjwvbGluZWFyR3JhZGllbnQ+CiA8cGF0aCBpZD0idHciIGQ9Ik0xMCAxMEg2NUw2MSAyMkg0MUwzMCA1M0gxNkwyNyAyMkg1WiBNNTMgMjZINjZMNjcgNDNMNzggMzBIODhMOTEgNDRMMTA2IDEwSDEyMUwxMDAgNTNIODZMODIgNDJMNzIgNTNINThaIi8+CjwvZGVmcz4KPHVzZSBocmVmPSIjdHciIHg9IjgiIHk9IjkiIGZpbGw9IiMyMTE0MGUiIG9wYWNpdHk9Ii44IiBzdHJva2U9IiMyMTE0MGUiIHN0cm9rZS13aWR0aD0iNCIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iNyIgeT0iOCIgZmlsbD0iIzYyMzcxNyIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iNiIgeT0iNyIgZmlsbD0iIzc1NDcyMyIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iNSIgeT0iNiIgZmlsbD0iIzhmNWEzNCIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iNCIgeT0iNSIgZmlsbD0iIzcwNDIyMiIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iMyIgeT0iNCIgZmlsbD0iIzliNjIzNiIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iMiIgeT0iMyIgZmlsbD0iI2FjNzI0NSIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iMSIgeT0iMiIgZmlsbD0iI2JjOGI1ZCIvPgo8dXNlIGhyZWY9IiN0dyIgZmlsbD0idXJsKCNmYWNlKSIgc3Ryb2tlPSJ1cmwoI3JpbSkiIHN0cm9rZS13aWR0aD0iMS4zIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CjxwYXRoIGQ9Ik0xMSAxMkg2Mk01NCAyOEg2M00xMDcgMTJIMTE4IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmY0ZDUiIHN0cm9rZS13aWR0aD0iMSIgb3BhY2l0eT0iLjgiLz4KPC9zdmc+Cg==" class="tw-logo-img" alt="TW"><span>TeamWork</span></span>
  <span id="activeChannelBadge" class="channel-pill">Phòng Điều Hành Chung</span>
  </div>
@@ -369,7 +370,7 @@
  <button id="btnHeaderAssign" class="btn-primary" onclick="openAssignModal()">Giao việc</button>
  <button class="btn-secondary" onclick="openMyTasksModal()">Việc của tôi <span id="myTasksBadge" class="badge">0</span></button>
  <button class="btn-secondary" onclick="openApprovalModal()">Trình phê duyệt <span id="approvalBadge" class="badge">0</span></button>
- <button id="btnMobileRightPanel" class="btn-secondary" onclick="toggleMobileRightPanel()" title="Checklist & File">Checklist / File</button>
+ <button id="btnMobileRightPanel" class="btn-secondary" data-tw3-workspace aria-controls="rightWorkspacePanel" title="Checklist & File">Checklist / File</button>
  <div class="dropdown-wrap">
  <button class="btn-secondary" onclick="toggleHeaderMoreMenu(event)" title="Menu chức năng & Hệ thống">⋮</button>
  <div id="headerMoreMenu" class="dropdown-menu hidden">
@@ -435,7 +436,7 @@
  <div class="menu-divider"></div>
  <div class="menu-section-label">Liên thông & Hiển thị</div>
  <button class="menu-item" onclick="closeLeftSystemDrawer(); openStaffModal('PROFILE')">Liên kết Telegram & Số điện thoại</button>
- <button class="menu-item" onclick="toggleLeftSidebarFromDrawer()">Thu gọn / Mở rộng danh sách Nhóm</button>
+ <button class="menu-item" data-tw3-drawer-groups>Danh sách Nhóm / Dự án</button>
  <button id="btnInstallPwaApp" class="menu-item" style="color:#6ee7b7;" onclick="triggerInstallPwaApp()">Cài đặt ứng dụng ra màn hình chính</button>
  </aside>
 
@@ -1020,11 +1021,13 @@ async function callGasWebhook(action, dataPayload) {
 // -- Bật/tắt menu & cột trên mobile
 function toggleHeaderMoreMenu(e) {
  e.stopPropagation();
+ closeLeftSystemDrawer();
  document.getElementById('userAccountMenu').classList.add('hidden');
  document.getElementById('headerMoreMenu').classList.toggle('hidden');
 }
 function toggleUserAccountMenu(e) {
  e.stopPropagation();
+ closeLeftSystemDrawer();
  document.getElementById('headerMoreMenu').classList.add('hidden');
  document.getElementById('userAccountMenu').classList.toggle('hidden');
 }
@@ -1928,7 +1931,7 @@ function openAssignModal() {
  <input id="taskLinkInput" type="text" value="${DRIVE_FOLDER_URL}">
  </div>
  <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#93c5fd;margin-bottom:12px;">
- <input id="taskSendTgChk" type="checkbox" disabled> Telegram chỉ hoạt động trên Cloud</label>
+ <input id="taskSendTgChk" type="checkbox" disabled> Thông báo Telegram tạm tắt. Chọn lưu để tiếp tục mà không gửi Telegram.</label>
  <div style="display:flex;gap:8px;justify-content:flex-end;">
  <button class="btn-secondary" onclick="closeDynamicModal()">Hủy</button>
  <button class="btn-primary" onclick="submitNewTask()">Giao việc & Lưu</button>
@@ -2412,7 +2415,7 @@ function openApprovalModal() {
  <div id="appCoApproverTableWrap" style="margin-top:6px;"></div>
  </div>
  <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#93c5fd;margin:10px 0;">
- <input id="appSendTgChk" type="checkbox" disabled> Telegram chỉ hoạt động trên Cloud</label>
+ <input id="appSendTgChk" type="checkbox" disabled> Thông báo Telegram tạm tắt. Chọn lưu để tiếp tục mà không gửi Telegram.</label>
  <div style="display:flex;gap:8px;justify-content:flex-end;">
  <button class="btn-secondary" onclick="closeDynamicModal()">Hủy</button>
  <button class="btn-primary" onclick="submitApprovalRequest()">Gửi trình phê duyệt</button>
@@ -4659,6 +4662,8 @@ window.addEventListener('DOMContentLoaded', () => {
     home.hidden = chat;
     navHome.setAttribute('aria-pressed', String(!chat));
     navChat.setAttribute('aria-pressed', String(chat));
+    closeLeftSystemDrawer();
+    for (const key of ['headerMoreMenu','userAccountMenu']) id(key).classList.add('hidden');
     if (!chat) {
       id('leftSidebar').classList.remove('open');
       id('rightWorkspacePanel').classList.remove('open');
@@ -4701,6 +4706,26 @@ window.addEventListener('DOMContentLoaded', () => {
       select('home', true);
     }
   });
+  const drawer = id('leftSystemDrawer');
+  const drawerTrigger = top.querySelector('[aria-controls="leftSystemDrawer"]');
+  const syncDrawer = () => drawerTrigger.setAttribute('aria-expanded', String(!hidden(drawer)));
+  new MutationObserver(syncDrawer).observe(drawer, {attributes:true,attributeFilter:['class']});
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || hidden(drawer) || id('dynamicModalRoot').childElementCount) return;
+    closeLeftSystemDrawer();
+    drawerTrigger.focus();
+  });
+  drawer.querySelector('[data-tw3-drawer-groups]').addEventListener('click', () => {
+    if (isClosed()) return;
+    if (shell.dataset.tw3View !== 'chat') openGroups();
+    else toggleLeftSidebarFromDrawer();
+  });
+  top.querySelector('[data-tw3-workspace]').addEventListener('click', () => {
+    if (isClosed()) return;
+    if (shell.dataset.tw3View !== 'chat') select('chat');
+    else closeLeftSystemDrawer();
+    toggleMobileRightPanel();
+  });
   id('tw3EnterChat').addEventListener('click', () => select('chat', true));
   home.querySelector('[data-tw3-jump]').addEventListener('click', openGroups);
   for (const {button, source} of aliases) {
@@ -4723,7 +4748,9 @@ window.addEventListener('DOMContentLoaded', () => {
   const refreshHeight = () => {
     if (isClosed()) return;
     const sideBySide = matchMedia('(min-width:1100px)').matches && shell.dataset.tw3View === 'home';
-    const offset = top.getBoundingClientRect().height + (sideBySide ? 0 : nav.getBoundingClientRect().height);
+    const headerHeight = top.getBoundingClientRect().height;
+    const offset = headerHeight + (sideBySide ? 0 : nav.getBoundingClientRect().height);
+    shell.style.setProperty('--tw3-header', `${Math.ceil(headerHeight)}px`);
     shell.style.setProperty('--tw3-top', `${Math.ceil(offset)}px`);
   };
   if ('ResizeObserver' in window) {
