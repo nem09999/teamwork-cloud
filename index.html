@@ -202,7 +202,7 @@
 
 </style>
 <style id="tw3Style">
-/* TW_LAYOUT_03C_20261208 */
+/* TW_LAYOUT_03C_20261208 · DIRECT_MENU_R2 */
 /* TeamWork Concept 03: presentation only */
 :root { color-scheme:dark; --bg-main:#0a1421; --bg-panel:#101e2e; --bg-card:#182b3d; --bg-hover:#22394b; --border-color:#35485b; --text-main:#edf2f7; --text-muted:#afbfce; --primary:#285b83; --primary-hover:#327399; --tw3-gold:#f3ce8a; }
 #appShell { height:100dvh; }
@@ -4740,17 +4740,31 @@ window.addEventListener('DOMContentLoaded', () => {
       id('leftSidebar').classList.remove('open');
       id('rightWorkspacePanel').classList.remove('open');
     }
+    refreshHeight();
     if (focus) (chat ? navChat : id('tw3HomeTitle')).focus();
   };
   navHome.addEventListener('click', () => select('home', true));
   navChat.addEventListener('click', () => select('chat'));
+  const navActions = {
+    meetings: "#headerMoreMenu [onclick='openMeetingModal()']",
+    reports: "#menuProgressBtn",
+    admin: "#menuStaffAdminBtn"
+  };
+  function openGroups() {
+    select('chat', true);
+    id('mainBody').classList.remove('sidebar-collapsed');
+    if (matchMedia('(max-width:860px)').matches) id('leftSidebar').classList.add('open');
+  }
   for (const button of nav.querySelectorAll('[data-tw3-section]')) {
+    const section = button.dataset.tw3Section;
+    if (section === 'projects') {
+      button.addEventListener('click', openGroups);
+      continue;
+    }
+    const action = aliases.find(({button}) => button.dataset.tw3Action === navActions[section]);
+    if (!action) continue;
     button.addEventListener('click', () => {
-      const card = id('tw3-' + button.dataset.tw3Section);
-      if (isClosed() || card.hidden) return;
-      select('home');
-      card.focus({preventScroll:true});
-      card.scrollIntoView({block:'nearest',inline:'nearest'});
+      if (!isClosed() && !hidden(action.source) && !blocked(action.source)) action.source.click();
     });
   }
   const brand = top.querySelector('.app-logo');
@@ -4765,10 +4779,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   });
   id('tw3EnterChat').addEventListener('click', () => select('chat', true));
-  home.querySelector('[data-tw3-jump]').addEventListener('click', () => {
-    select('chat', true);
-    if (matchMedia('(max-width:860px)').matches) id('leftSidebar').classList.add('open');
-  });
+  home.querySelector('[data-tw3-jump]').addEventListener('click', openGroups);
   for (const {button, source} of aliases) {
     button.addEventListener('click', () => {
       if (isClosed() || hidden(source) || blocked(source)) return;
@@ -4787,7 +4798,10 @@ window.addEventListener('DOMContentLoaded', () => {
   for (const {source} of aliases) if (source) observed.observe(source,{attributes:true,attributeFilter:['hidden','class','disabled','style','aria-disabled']});
   for (const counter of counters) observed.observe(id(counter.dataset.tw3Count),{subtree:true,childList:true,characterData:true});
   const refreshHeight = () => {
-    if (!isClosed()) shell.style.setProperty('--tw3-top', `${Math.ceil(top.getBoundingClientRect().height + nav.getBoundingClientRect().height)}px`);
+    if (isClosed()) return;
+    const sideBySide = matchMedia('(min-width:1100px)').matches && shell.dataset.tw3View === 'home';
+    const offset = top.getBoundingClientRect().height + (sideBySide ? 0 : nav.getBoundingClientRect().height);
+    shell.style.setProperty('--tw3-top', `${Math.ceil(offset)}px`);
   };
   if ('ResizeObserver' in window) {
     const ro = new ResizeObserver(refreshHeight); ro.observe(top); ro.observe(nav);
