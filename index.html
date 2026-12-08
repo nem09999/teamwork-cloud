@@ -2727,14 +2727,14 @@ function openMeetingModal() {
  <label>Chủ trì phiên họp (chọn 1 người trong danh sách tham gia họp)</label>
  <select id="meetingChairSelect"></select>
  </div>
- <div class="form-group"><label>Nội dung kết luận trong cuộc họp</label><textarea id="meetingNotesInput" rows="4" placeholder="Ghi nhận các kết luận chính để AI (Gemini) chuẩn hóa phân chia công việc..."></textarea></div>
+ <div class="form-group"><label>Nội dung kết luận trong cuộc họp</label><textarea id="meetingNotesInput" rows="4" placeholder="Ghi kết luận của chủ trì. Có thể chốt biên bản thủ công ngay."></textarea></div>
  <div class="form-group">
  <label>Đính kèm tệp Biên bản họp (tùy chọn)</label>
  <input id="meetingMinutesFile" type="file">
  </div>
  <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
  <button class="btn-secondary" onclick="closeDynamicModal()">Hủy</button>
- <button class="btn-success" onclick="runGeminiSplitMeetingTasks()">✨ AI (Gemini) chuẩn hóa & phân chia việc</button>
+ <button class="btn-success" onclick="runGeminiSplitMeetingTasks()">✨ Biên bản và phân việc bằng AI</button>
  <button class="btn-primary" onclick="submitMeetingNoticeDirect()">Chốt biên bản vào kênh</button>
  </div>
  </div>
@@ -2786,94 +2786,17 @@ function submitMeetingNoticeDirect() {
  closeDynamicModal();
 }
 
-// -- AI (Gemini) chuẩn hóa kết luận cuộc họp & mở popup Phát hành / Chỉnh sửa
+// -- TW_CORE_AI_GUARD_20261208: keep manual minutes and fail closed until server Gemini is connected.
 function runGeminiSplitMeetingTasks() {
- const chId = document.getElementById('meetingChannelSelect').value;
- const title = String(document.getElementById('meetingTitleInput').value || 'Cuộc họp giao ban').trim();
- const chairId = document.getElementById('meetingChairSelect').value;
- const chair = allUsers.find(u => u.id === chairId);
- const notes = String(document.getElementById('meetingNotesInput').value || '').trim();
- const checkedIds = Array.from(document.querySelectorAll('.mtg-part-chk:checked')).map(el => el.value);
- const participants = allUsers.filter(u => checkedIds.includes(u.id));
- if (!participants.length) return TWDialog.alert('AI chuẩn hóa & phân chia việc sau họp', 'Vui lòng chọn ít nhất 1 thành viên tham gia họp.');
-
- const lines = notes ? notes.split(/\n+/).map(s => s.trim()).filter(Boolean) : ['Hoàn tất rà soát hồ sơ pháp lý sau họp', 'Cập nhật bảng tiến độ và báo cáo Chủ trì'];
- tempMeetingDraftTasks = lines.map((line, idx) => {
- const p = participants[idx % participants.length];
- return { channelId: chId, title: line, assigneeId: p.id, assigneeName: formatWorkDisplayName(p), deadline: '05/12/2026' };
- });
-
- document.getElementById('dynamicModalRoot').innerHTML = `
- <div class="modal-backdrop">
- <div class="modal-card">
- <div class="modal-head"><h3>Kết quả chuẩn hóa & phân việc từ AI (Gemini)</h3><button class="btn-secondary" onclick="openMeetingModal()">✕</button></div>
- <div style="font-size:12px;color:#93c5fd;margin-bottom:8px;">Cuộc họp: <strong>${title}</strong>${chair ? ' • Chủ trì: ' + formatWorkDisplayName(chair) : ''}</div>
- <table class="list-table">
- <thead><tr><th>#</th><th>Đầu việc chuẩn hóa</th><th>Người phụ trách</th><th>Hạn dự kiến</th></tr></thead>
- <tbody>
- ${tempMeetingDraftTasks.map((t, i) => `
- <tr>
- <td>${i + 1}</td>
- <td><input id="aiTaskTitle_${i}" type="text" value="${t.title}" style="width:100%;"></td>
- <td>${t.assigneeName}</td>
- <td><input id="aiTaskDl_${i}" class="date-pick-input" type="text" readonly value="${t.deadline}" onclick="window.TeamWorkDatePicker.open('aiTaskDl_${i}', false)" style="width:110px;"></td>
- </tr>
- `).join('')}
- </tbody>
- </table>
- <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
- <button class="btn-secondary" onclick="openMeetingModal()">✏️ Chỉnh sửa lại biên bản</button>
- <button class="btn-success" onclick="publishGeminiMeetingTasks('${title.replace(/'/g,"\\'")}', '${chair ? formatWorkDisplayName(chair).replace(/'/g,"\\'") : ''}')">🚀 Phát hành và lưu</button>
- </div>
- </div>
- </div>
- `;
+ if (typeof window.TeamWorkMeetingAI?.open === 'function') {
+  return window.TeamWorkMeetingAI.open();
+ }
+ return TWDialog.alert('AI cuộc họp chưa sẵn sàng', 'TeamWork chưa kết nối AI lập biên bản. Không có việc nào được tạo. Anh/chị vẫn có thể chốt biên bản thủ công.');
 }
 
-// -- Phát hành và lưu các đầu việc AI đã chuẩn hóa
-function publishGeminiMeetingTasks(meetingTitle, chairName) {
- const summaryLines = [];
- tempMeetingDraftTasks.forEach((t, i) => {
- const finalTitle = String(document.getElementById('aiTaskTitle_' + i).value || t.title).trim();
- const finalDl = document.getElementById('aiTaskDl_' + i).value || t.deadline;
- const mtTask = {
- id: 'task_' + Date.now() + '_' + i,
- channelId: t.channelId,
- scopeKey: 'CH:' + t.channelId,
- title: finalTitle,
- assignerId: currentUser.id,
- assignerName: formatWorkDisplayName(currentUser),
- assigneeId: t.assigneeId,
- assigneeName: t.assigneeName,
- coops: [],
- startDate: new Date().toLocaleDateString('vi-VN'),
- deadline: finalDl,
- priority: 'Cao',
- status: 'PENDING_CONFIRM',
- feedbacks: [],
- extensionRequest: null,
- hidden: false
- };
- allTasks.unshift(mtTask);
- notifyUsersViaTelegram([t.assigneeId], 'send_task_telegram', (cid) => ({
- chat_id: cid,
- taskId: mtTask.id,
- title: finalTitle,
- assigner: formatWorkDisplayName(currentUser),
- assignee: t.assigneeName,
- deadline: finalDl,
- priority: 'Cao'
- }));
- summaryLines.push(`- ${finalTitle} → ${t.assigneeName} (Hạn: ${finalDl})`);
- });
- persistLocalState();
- renderRightChecklist();
- updateHeaderBadges();
- sendChatMessage({
- scopeKey: 'CH:' + tempMeetingDraftTasks[0].channelId,
- text: `🚀 [PHÁT HÀNH ĐẦU VIỆC SAU HỌP: ${meetingTitle}]${chairName ? '\n• Chủ trì: ' + chairName : ''}\n${summaryLines.join('\n')}`
- });
- closeDynamicModal();
+// -- Disabled legacy publish handler: it must never publish fabricated or unapproved tasks.
+function publishGeminiMeetingTasks() {
+ return TWDialog.alert('Không thể phát hành', 'Không có bản nháp AI đã được chủ trì duyệt. Không có việc nào được tạo.');
 }
 
 // -- ========================================================================
