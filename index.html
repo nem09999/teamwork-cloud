@@ -200,6 +200,47 @@
  .tw-dlg-input { width: 100%; background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 8px; padding: 9px 11px; font-size: 13.5px; margin-bottom: 14px; }
  .tw-dlg-actions { display: flex; gap: 8px; justify-content: flex-end; }
 
+
+/* BEGIN TEAMWORK UI C 20261208 */
+/* TeamWork interface C — champagne and charcoal. Presentation only. */
+:root {
+  --twc-gold:#e6c890;--twc-highlight:#fff0c9;--twc-ink:#f5f0e6;
+  --twc-base:#1a1917;--twc-edge:#625138;--twc-focus:#f2d595;
+  --twc-panel:linear-gradient(155deg,#2e2922,#1b1916 54%,#171715);
+  --twc-button:linear-gradient(160deg,#494033,#2f2a22 58%,#24211c);
+  --twc-bevel:inset 0 1px 0 #fff2d529,inset 0 -2px 0 #0005,0 3px 8px #0005;
+}
+#topHeader,#leftSystemDrawer,#leftSidebar,#rightWorkspacePanel,#channelSubBar {
+  background:var(--twc-panel);border-color:var(--twc-edge);color:var(--twc-ink);
+}
+#topHeader {box-shadow:inset 0 -1px 0 #e6c89020,0 5px 14px #0005;}
+#loginScreen {background:radial-gradient(ellipse at 30% 0%,#54422d 0%,#28241d 40%,#161614 80%);}
+#loginScreen .login-box {background:var(--twc-panel);border-color:var(--twc-edge);box-shadow:var(--twc-bevel),0 16px 42px #0006;color:var(--twc-ink);}
+.tw-brand-wrap span {color:var(--twc-highlight);text-shadow:0 1px #73603f,0 2px #231c13,0 3px 7px #0009;}
+.tw-brand-wrap .tw-logo-img {content:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMzIgNzAiPgo8ZGVmcz4KIDxsaW5lYXJHcmFkaWVudCBpZD0iZmFjZSIgeDI9IjAiIHkyPSIxIiBncmFkaWVudFVuaXRzPSJvYmplY3RCb3VuZGluZ0JveCI+PHN0b3Agc3RvcC1jb2xvcj0iI2ZmZjBjNyIvPjxzdG9wIG9mZnNldD0iLjI4IiBzdG9wLWNvbG9yPSIjZWFjNDhkIi8+PHN0b3Agb2Zmc2V0PSIuNTIiIHN0b3AtY29sb3I9IiNmNmRiYTgiLz48c3RvcCBvZmZzZXQ9Ii43OCIgc3RvcC1jb2xvcj0iI2JkODE0YiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2U5YmQ4NiIvPjwvbGluZWFyR3JhZGllbnQ+CiA8bGluZWFyR3JhZGllbnQgaWQ9InJpbSI+PHN0b3Agc3RvcC1jb2xvcj0iI2ZmZjRkNiIvPjxzdG9wIG9mZnNldD0iLjQ4IiBzdG9wLWNvbG9yPSIjYWM3MzQyIi8+PHN0b3Agb2Zmc2V0PSIuNyIgc3RvcC1jb2xvcj0iI2ZmZTRhYyIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzg3NTEyOCIvPjwvbGluZWFyR3JhZGllbnQ+CiA8cGF0aCBpZD0idHciIGQ9Ik0xMCAxMEg2NUw2MSAyMkg0MUwzMCA1M0gxNkwyNyAyMkg1WiBNNTMgMjZINjZMNjcgNDNMNzggMzBIODhMOTEgNDRMMTA2IDEwSDEyMUwxMDAgNTNIODZMODIgNDJMNzIgNTNINThaIi8+CjwvZGVmcz4KPHVzZSBocmVmPSIjdHciIHg9IjgiIHk9IjkiIGZpbGw9IiMyMTE0MGUiIG9wYWNpdHk9Ii44IiBzdHJva2U9IiMyMTE0MGUiIHN0cm9rZS13aWR0aD0iNCIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iNyIgeT0iOCIgZmlsbD0iIzYyMzcxNyIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iNiIgeT0iNyIgZmlsbD0iIzc1NDcyMyIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iNSIgeT0iNiIgZmlsbD0iIzhmNWEzNCIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iNCIgeT0iNSIgZmlsbD0iIzcwNDIyMiIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iMyIgeT0iNCIgZmlsbD0iIzliNjIzNiIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iMiIgeT0iMyIgZmlsbD0iI2FjNzI0NSIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iMSIgeT0iMiIgZmlsbD0iI2JjOGI1ZCIvPgo8dXNlIGhyZWY9IiN0dyIgZmlsbD0idXJsKCNmYWNlKSIgc3Ryb2tlPSJ1cmwoI3JpbSkiIHN0cm9rZS13aWR0aD0iMS4zIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CjxwYXRoIGQ9Ik0xMSAxMkg2Mk01NCAyOEg2M00xMDcgMTJIMTE4IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmY0ZDUiIHN0cm9rZS13aWR0aD0iMSIgb3BhY2l0eT0iLjgiLz4KPC9zdmc+Cg==");object-fit:contain;}
+.dropdown-menu,.modal-card:not(.light-modal) {background:var(--twc-panel);border-color:var(--twc-edge);box-shadow:var(--twc-bevel);color:var(--twc-ink);}
+.menu-item,.drawer-acc-btn,.drawer-sub-item,.right-tab-btn {
+  background:var(--twc-button);border-color:var(--twc-edge);box-shadow:var(--twc-bevel);color:var(--twc-ink);
+}
+.menu-item:hover,.drawer-acc-btn:hover,.drawer-sub-item:hover,.right-tab-btn:hover,
+.right-tab-btn.active,.drawer-acc-btn[aria-expanded="true"] {
+  background:linear-gradient(155deg,#675232,#40331f 62%,#2f271b);
+  border-color:#a78655;color:var(--twc-highlight);
+}
+.drawer-head strong,.sidebar-section-head,.tw-dlg-head h4 {
+  color:var(--twc-highlight);text-shadow:0 1px #776446,0 2px 3px #0009;
+}
+#centerWorkspace :where(.msg-card.mine,.msg-quote),#replyPreviewBar {
+  background:linear-gradient(160deg,#3b3226,#2b251d);border-color:var(--twc-edge);color:var(--twc-ink);
+}
+#topHeader :where(button,a):focus-visible,#leftSystemDrawer :where(button,a):focus-visible,
+#rightWorkspacePanel :where(button,a):focus-visible,#centerWorkspace :where(button,a,input,textarea):focus-visible {
+  outline:2px solid var(--twc-focus);outline-offset:2px;
+}
+@media (forced-colors:active) {
+  .tw-brand-wrap span,.drawer-head strong,.sidebar-section-head,.tw-dlg-head h4 {text-shadow:none}
+}
+/* END TEAMWORK UI C 20261208 */
 </style>
 </head>
 <body>
