@@ -65,6 +65,7 @@
  .btn-secondary:hover { background: var(--bg-hover); }
  .btn-success { background: var(--success); color: #052e22; }
  .btn-danger { background: var(--danger); color: #fff; }
+ .btn-primary.tw-ext-blue { background: #1d4ed8; color: #fff; border-color: #60a5fa; }
  .btn-warning { background: var(--warning); color: #291800; }
 
  /* Dropdown Menu Header */
@@ -1602,7 +1603,7 @@ function renderActiveScopeMessages() {
  <div style="font-size:12px;margin-bottom:${isAssignee ? '6px' : '0'};">Trạng thái: <strong style="color:${stColor};">${stLabel}</strong> • Hạn hiện hành: <strong>${tObj.deadline || 'Chưa đặt'}</strong></div>
  ${isAssignee ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">
  <button class="btn-success" style="padding:4px 10px;font-size:11.5px;" onclick="completeAssignedTask('${tObj.id}')">Hoàn thành công việc</button>
- <button class="btn-warning" style="padding:4px 10px;font-size:11.5px;" onclick="openTaskExtensionModal('${tObj.id}')">Gia hạn</button>
+ <button class="btn-primary tw-ext-blue" style="padding:4px 10px;font-size:11.5px;" onclick="openTaskExtensionModal('${tObj.id}')">Gia hạn</button>
  <button class="btn-secondary" style="padding:4px 10px;font-size:11.5px;" onclick="feedbackAssignedTask('${tObj.id}')">Lý do khác</button>
  </div>` : ''}
  </div>`;
@@ -1624,7 +1625,7 @@ function renderActiveScopeMessages() {
  ${showExtBtns ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
  <button class="btn-success" style="padding:4px 10px;font-size:11.5px;" onclick="decideTaskExtension('${tObj.id}','APPROVED')">Xác nhận</button>
  <button class="btn-danger" style="padding:4px 10px;font-size:11.5px;" onclick="decideTaskExtension('${tObj.id}','REJECTED')">Từ chối</button>
- <button class="btn-warning" style="padding:4px 10px;font-size:11.5px;" onclick="decideTaskExtension('${tObj.id}','OTHER')">Phản hồi khác</button>
+ <button class="btn-secondary" style="padding:4px 10px;font-size:11.5px;" onclick="decideTaskExtension('${tObj.id}','OTHER')">Phản hồi khác</button>
  </div>` : ''}
  </div>`;
  }
@@ -2109,8 +2110,8 @@ async function acceptAssignedTask(taskId, actorOverride = null) {
  // 1) Telegram CHỈ gửi kèm 3 nút (Hoàn thành công việc, Gia hạn, Phản hồi khác) cho NGƯỜI PHỤ TRÁCH CHÍNH
  const stage2Markup = {
  inline_keyboard: [[
- { text: 'Hoàn thành công việc', callback_data: `TASK_COMPLETE:${t.id}` },
- { text: 'Gia hạn', callback_data: `TASK_EXTEND:${t.id}` },
+ { text: 'Hoàn thành công việc', style: 'success', callback_data: `TASK_COMPLETE:${t.id}` },
+ { text: 'Gia hạn', style: 'primary', callback_data: `TASK_EXTEND:${t.id}` },
  { text: 'Phản hồi khác', callback_data: `TASK_FEEDBACK:${t.id}` }
  ]]
  };
@@ -2285,8 +2286,8 @@ async function submitTaskExtension(taskId, reasonOverride = null, deadlineOverri
 
  const tgExtMarkup = {
  inline_keyboard: [[
- { text: 'Xác nhận', callback_data: `EXT_APPROVE:${t.id}` },
- { text: 'Từ chối', callback_data: `EXT_REJECT:${t.id}` },
+ { text: 'Xác nhận', style: 'success', callback_data: `EXT_APPROVE:${t.id}` },
+ { text: 'Từ chối', style: 'danger', callback_data: `EXT_REJECT:${t.id}` },
  { text: 'Phản hồi khác', callback_data: `EXT_OTHER:${t.id}` }
  ]]
  };
@@ -3637,7 +3638,7 @@ function openMyTasksModal() {
  if ((t.status === 'IN_PROGRESS' || t.status === 'NOT_STARTED') && isAssignee) {
  return `
  <button class="btn-success" style="padding:4px 8px;font-size:11px;" onclick="completeAssignedTask('${t.id}');openMyTasksModal();">Hoàn thành công việc</button>
- <button class="btn-warning" style="padding:4px 8px;font-size:11px;" onclick="openTaskExtensionModal('${t.id}')">Gia hạn</button>
+ <button class="btn-primary tw-ext-blue" style="padding:4px 8px;font-size:11px;" onclick="openTaskExtensionModal('${t.id}')">Gia hạn</button>
  <button class="btn-secondary" style="padding:4px 8px;font-size:11px;" onclick="feedbackAssignedTask('${t.id}');openMyTasksModal();">Phản hồi khác</button>
  `;
  }
@@ -4416,7 +4417,7 @@ function renderRightChecklist() {
  } else if ((t.status === 'IN_PROGRESS' || t.status === 'NOT_STARTED') && isAssignee) {
  actionsHtml = `
  <button class="btn-success" style="padding:3px 7px;font-size:11px;" onclick="completeAssignedTask('${t.id}')">Hoàn thành công việc</button>
- <button class="btn-warning" style="padding:3px 7px;font-size:11px;" onclick="openTaskExtensionModal('${t.id}')">Gia hạn</button>
+ <button class="btn-primary tw-ext-blue" style="padding:3px 7px;font-size:11px;" onclick="openTaskExtensionModal('${t.id}')">Gia hạn</button>
  <button class="btn-secondary" style="padding:3px 7px;font-size:11px;" onclick="feedbackAssignedTask('${t.id}')">Phản hồi khác</button>
  `;
  } else if (t.status === 'DONE' && (isManagerOrAbove() || (currentUser && currentUser.id === t.assignerId))) {
