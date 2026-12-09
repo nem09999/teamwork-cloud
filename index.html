@@ -321,28 +321,15 @@
  <form id="loginFormView" onsubmit="event.preventDefault(); handleLogin();">
  <div class="form-group">
  <label>Tên đăng nhập</label>
- <input id="loginUsername" type="text" placeholder="Ví dụ: admin, quanly, diemnga..." autocomplete="username">
+ <input id="loginUsername" type="text" placeholder="Nhập tên đăng nhập" autocomplete="off">
  </div>
  <div class="form-group">
  <label>Mã PIN bảo mật</label>
- <input id="loginPin" type="password" placeholder="Nhập mã PIN (mặc định 1234)..." autocomplete="current-password">
+ <input id="loginPin" type="password" placeholder="Nhập mã PIN" autocomplete="off">
  </div>
- <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#94a3b8;margin-bottom:14px;">
- <input id="rememberDeviceChk" type="checkbox" checked> Ghi nhớ phiên đăng nhập trên thiết bị này
- </label>
  <div style="display:flex;gap:8px;">
  <button type="submit" class="btn-primary" style="flex:1;">Đăng nhập</button>
  <button type="button" class="btn-secondary" onclick="openForgotPinView()">Quên PIN</button>
- </div>
- <div style="margin-top:14px;padding-top:12px;border-top:1px solid #334155;">
- <div style="font-size:11px;color:#94a3b8;font-weight:700;">ĐĂNG NHẬP NHANH ĐỂ TEST PHÂN QUYỀN (PIN: 1234):</div>
- <div class="quick-login-grid">
- <button type="button" class="quick-role-btn" onclick="quickLogin('admin')">Thành Tài (Quản trị)</button>
- <button type="button" class="quick-role-btn" onclick="quickLogin('quanly')">Minh Quân (Quản lý)</button>
- <button type="button" class="quick-role-btn" onclick="quickLogin('troly')">Phúc Lộc (Trợ lý)</button>
- <button type="button" class="quick-role-btn" onclick="quickLogin('dieuphoi')">Bích Hữu (Điều phối)</button>
- <button type="button" class="quick-role-btn" style="grid-column:span 2;" onclick="quickLogin('diemnga')">Diễm Nga (Thành viên)</button>
- </div>
  </div>
  </form>
  <div id="forgotPinView" class="hidden">
@@ -973,21 +960,11 @@ function handleLogin() {
  const errBox = document.getElementById('loginErrorBox');
  const found = allUsers.find(u => String(u.username).toLowerCase() === uname && String(u.pin) === pin);
  if (!found) {
- errBox.textContent = 'Sai tên đăng nhập hoặc mã PIN. Vui lòng kiểm tra lại (mặc định PIN: 1234).';
+ errBox.textContent = 'Sai tên đăng nhập hoặc mã PIN. Vui lòng kiểm tra lại.';
  errBox.classList.remove('hidden');
  return;
  }
- if (document.getElementById('rememberDeviceChk').checked) {
- SafeStorage.set('tw_session_uid_v21', found.id);
- }
- enterAppSession(found);
-}
-
-// -- Đăng nhập nhanh 1 chạm để kiểm thử phân quyền trên Local
-function quickLogin(username) {
- const found = allUsers.find(u => String(u.username).toLowerCase() === String(username).toLowerCase());
- if (!found) return;
- SafeStorage.set('tw_session_uid_v21', found.id);
+ document.getElementById('loginPin').value = '';
  enterAppSession(found);
 }
 
@@ -4621,11 +4598,8 @@ window.addEventListener('DOMContentLoaded', () => {
  if (systemConfig.botToken && systemConfig.localTgPolling !== false && (location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
  window.TeamWorkTelegram2Way.startLocalPolling(true);
  }
- const savedUid = SafeStorage.get('tw_session_uid_v21');
- if (savedUid) {
- const found = allUsers.find(u => u.id === savedUid);
- if (found) enterAppSession(found);
- }
+ // Do not restore the old Local session; require manual credentials on load.
+ SafeStorage.remove('tw_session_uid_v21');
 });
 </script>
 <script id="tw3Shell">
