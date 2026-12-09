@@ -4760,5 +4760,125 @@ window.addEventListener('DOMContentLoaded', () => {
   update();
 })();
 </script>
+
+<!-- TW 09/12 · authenticated read only -->
+<meta name="tw-gas-primary" content="https://script.google.com/macros/s/AKfycbzt4J4PGJMFQ3yDh4jFJrnQ2KJYqKnFKICZKPaavXbdWE8OSkxm5aNLL_dC_bTXTm4zdA/exec">
+<script>
+/* TeamWork: authenticated Cloud reads only; never consumes local account ID or stored PIN. */
+(() => {
+  "use strict";
+  let session = null, generation = 0;
+  const endpoint = () => {
+    const raw = document.querySelector('meta[name="tw-gas-primary"]')?.content || '';
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(raw)) throw Error('CLOUD_NOT_CONFIGURED');
+    return raw;
+  };
+  const hex = bytes => Array.from(bytes,n=>n.toString(16).padStart(2,'0')).join('');
+  async function call(action, fields) {
+    const r = await fetch(endpoint(), {
+      method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'}, credentials:'omit',
+      cache:'no-store', referrerPolicy:'no-referrer', body:JSON.stringify({action,...fields}),
+      signal:AbortSignal.timeout(12000)
+    });
+    if(!r.ok || !['https://script.google.com','https://script.googleusercontent.com'].includes(new URL(r.url).origin))
+      throw Error('CLOUD_RESPONSE_INVALID');
+    if(!/^application\/json\b/i.test(r.headers.get('Content-Type')||'')) throw Error('CLOUD_RESPONSE_INVALID');
+    return r.json();
+  }
+  async function login(username,pin) {
+    const attempt=++generation;
+    session=null;
+    const token=hex(crypto.getRandomValues(new Uint8Array(32)));
+    const hash=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))));
+    const res=await call('TW0912_PIN_LOGIN',{username,pin,sessionHash:hash});
+    if(attempt!==generation) {
+      if(res.ok===true) void call('TW0912_PIN_LOGOUT',{session:token}).catch(()=>{});
+      return false;
+    }
+    if(res.ok!==true) return false;
+    // Confirm server-side authorization before marking a session available.
+    try {
+      const readback=await call('TW0912_READ_TASKS',{session:token});
+      if(attempt!==generation || readback.ok!==true || readback.source!=='SUPABASE_PIN_TASKS' || !Array.isArray(readback.tasks))
+        return false;
+      session=token;
+      return true;
+    } finally {
+      if(session!==token) void call('TW0912_PIN_LOGOUT',{session:token}).catch(()=>{});
+    }
+  }
+  async function read() {
+    if(!session) throw Error('CLOUD_AUTH_REQUIRED');
+    const e=generation, token=session;
+    const r=await call('TW0912_READ_TASKS',{session:token});
+    if(e!==generation || session!==token) throw Error('CLOUD_SESSION_CHANGED');
+    return r;
+  }
+  function logout() {
+    ++generation;
+    const old=session;
+    session=null;
+    if(old) void call('TW0912_PIN_LOGOUT',{session:old}).catch(()=>{});
+  }
+  window.TW0912CloudSession=Object.freeze({login,read,logout});
+})();
+(() => {
+ 'use strict';
+ const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text||'';return n;};
+ const d=el('dialog');d.setAttribute('aria-label','Công việc Cloud');d.style.cssText='max-width:min(94vw,45rem);max-height:86vh;color:#f4ead4;background:#181818;border:1px solid #ab9362;border-radius:14px;padding:1rem';
+ const heading=el('h2','Công việc Cloud'), info=el('p'), list=el('ul'), f=el('form'), u=el('input'), pin=el('input');
+ info.setAttribute('role','status'); list.hidden=true; f.style.cssText='display:grid;gap:.6rem';
+ u.required=true;u.maxLength=80;u.autocomplete='username';
+ pin.required=true;pin.type='password';pin.maxLength=12;pin.autocomplete='current-password';pin.inputMode='numeric';
+ const lu=el('label','Tài khoản TeamWork '),lp=el('label','PIN Cloud ');lu.append(u);lp.append(pin);
+ const sign=el('button','Đăng nhập và xem việc'), close=el('button','Đóng'), refresh=el('button','Cập nhật');
+ sign.type='submit';close.type=refresh.type='button';sign.className='btn-primary';close.className=refresh.className='btn-secondary';refresh.hidden=true;
+ f.append(lu,lp,sign);d.append(heading,close,info,f,refresh,list);document.body.append(d);
+ let session=false, closing=0, busy=false,timer=null;
+ const fmt={PENDING:'Chờ xác nhận',IN_PROGRESS:'Đang thực hiện',WAITING_REVIEW:'Chờ duyệt hoàn thành',REJECTED:'Đã từ chối',COMPLETED:'Đã hoàn thành'};
+ async function paint(){
+   if(!session||busy||!d.open||document.hidden)return;
+   const e=closing;busy=true;
+   try{
+     const data=await window.TW0912CloudSession.read();
+     if(e!==closing)return;
+     if(data.ok!==true||data.source!=='SUPABASE_PIN_TASKS'||!Array.isArray(data.tasks)){clear();info.textContent='Phiên Cloud không còn hợp lệ. Vui lòng đăng nhập lại.';return;}
+     const nodes=data.tasks.map(x=>{if(!x||typeof x.id!=='string'||!/^[a-f0-9-]{36}$/i.test(x.id)||typeof x.content!=='string'||typeof x.status!=='string')throw Error('ROW');
+       const li=el('li');li.append(el('strong',x.content||'Công việc'),el('p',(fmt[x.status]||x.status)+(x.due_time?' · Hạn: '+x.due_time:'')),el('small','Mã việc: '+x.id));return li;});
+     list.replaceChildren(...(nodes.length?nodes:[el('li','Không có công việc được giao cho tài khoản này.')]));list.hidden=false;info.textContent='Dữ liệu Supabase · chỉ xem';
+   }catch(_){if(e===closing){list.replaceChildren();list.hidden=true;info.textContent='Chưa đọc được công việc. Bấm Cập nhật để thử lại.';}}
+   finally{busy=false;}
+ }
+ function clear(){++closing;session=false;clearInterval(timer);timer=null;window.TW0912CloudSession.logout();pin.value='';u.value='';f.hidden=false;f.style.display='grid';list.replaceChildren();list.hidden=true;refresh.hidden=true;}
+ f.addEventListener('submit',async e=>{
+   e.preventDefault();if(busy||session)return;const name=u.value.trim(), secret=pin.value;pin.value='';
+   if(!name||!/^[0-9]{6,12}$/.test(secret)){info.textContent='Dùng PIN Cloud từ 6–12 chữ số, không dùng PIN Local.';return;}
+   const c=closing;busy=true;sign.disabled=true;info.textContent='Đang xác thực…';
+   try{
+     const ok=await window.TW0912CloudSession.login(name,secret);
+     if(c!==closing)return;
+     if(!ok){info.textContent='Không xác thực được tài khoản Cloud.';return;}
+     session=true;f.hidden=true;f.style.display='none';refresh.hidden=false;timer=setInterval(paint,15000);
+   }catch(_){if(c===closing)info.textContent='Không kết nối được GAS.';}
+   finally{busy=false;sign.disabled=false;if(c===closing&&session)void paint();}
+ });
+ close.addEventListener('click',()=>d.close());d.addEventListener('close',clear);refresh.addEventListener('click',paint);
+ document.addEventListener('visibilitychange',()=>{if(d.open)void paint();});
+ for(const id of ['loginFormView','rightWorkspacePanel']){
+   const area=document.getElementById(id);if(!area)continue;
+   const b=el('button','Công việc Cloud');b.type='button';b.className='btn-secondary';
+   b.addEventListener('click',async()=>{
+     if(d.open)return;
+     d.showModal(); sign.disabled=true;info.textContent='Đang kiểm tra kết nối…';const c=closing;
+     try{
+       const hr=await fetch(document.querySelector('meta[name=tw-gas-primary]').content,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'TW0912_READ_TASKS'}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)});
+       const health=await hr.json();if(c!==closing||!d.open)return;
+       if(hr.ok&&health.error==='DENIED'){sign.disabled=false;info.textContent='Chỉ hiển thị việc được giao cho tài khoản đã xác thực.';}
+       else info.textContent=health.error==='CLOUD_DISABLED'?'Đọc việc Cloud chưa được bật. Các chức năng hiện tại vẫn dùng như cũ.':'Chưa xác minh được kết nối GAS.';
+     }catch(_){if(c===closing&&d.open)info.textContent='Chưa kết nối được GAS. Các chức năng hiện tại vẫn dùng như cũ.';}
+   });area.append(b);
+ }
+})();
+</script>
 </body>
 </html>
