@@ -337,8 +337,14 @@
  <section id="twCloudReadStage" class="hidden" aria-label="Công việc Cloud">
  <h3>Công việc Cloud</h3><p id="twCloudReadStatus" role="status"></p>
  <ul id="twCloudTaskRows"></ul>
+        <section id="twCloudRosterPanel" class="hidden" aria-label="Danh sách thành viên">
+          <h2>Thành viên</h2>
+          <p id="twCloudRosterStatus" role="status"></p>
+          <ul id="twCloudRosterRows"></ul>
+        </section>
  <button type="button" class="btn-secondary" id="twCloudReadRefresh">Cập nhật trạng thái</button>
- <button type="button" class="btn-secondary" id="twCloudReadLogout">Đăng xuất</button>
+ <button type="button" class="btn-secondary hidden" id="twCloudRosterOpen" aria-controls="twCloudRosterPanel" aria-expanded="false">Thành viên</button>
+          <button type="button" class="btn-secondary" id="twCloudReadLogout">Đăng xuất</button>
  </section>
  <div id="forgotPinView" class="hidden">
  <div class="form-group">
@@ -4802,7 +4808,15 @@ window.addEventListener('DOMContentLoaded', () => {
     session=null;
     if(old) void call('TW0912_PIN_LOGOUT',{session:old}).catch(()=>{});
   }
-  window.TW0912CloudSession=Object.freeze({login,read,logout});
+  async function members() {
+    if(!session) throw Error('CLOUD_AUTH_REQUIRED');
+    const e=generation, token=session;
+    const r=await call('TW0912_READ_MEMBERS',{session:token});
+    if(e!==generation || session!==token || r.ok!==true || r.source!=='SUPABASE_ADMIN_ROSTER'
+      || !Array.isArray(r.members) || r.members.length>200) throw Error('CLOUD_ROSTER_UNAVAILABLE');
+    return r.members;
+  }
+  window.TW0912CloudSession=Object.freeze({login,read,members,logout});
 })();
 (() => {
  'use strict';
@@ -4812,6 +4826,36 @@ window.addEventListener('DOMContentLoaded', () => {
  const notice=by('loginErrorBox'), loginBtn=by('twMainSignIn'), forgotBtn=by('twMainForgot');
  const lead=by('twLoginModeNote'), stage=by('twCloudReadStage'), output=by('twCloudTaskRows'), state=by('twCloudReadStatus');
  const readBtn=by('twCloudReadRefresh'), exitBtn=by('twCloudReadLogout');
+ const rosterBtn=by('twCloudRosterOpen'), rosterPanel=by('twCloudRosterPanel');
+ const rosterRows=by('twCloudRosterRows'), rosterStatus=by('twCloudRosterStatus');
+ const isAdminName=()=>username.value.trim().toLowerCase()==='admin';
+ const syncKeyboard=()=>{pin.inputMode=mode.value==='cloud'&&!isAdminName()?'numeric':'text';};
+ function clearRoster(){
+   rosterBtn.classList.add('hidden');rosterPanel.classList.add('hidden');
+   rosterBtn.setAttribute('aria-expanded','false');rosterBtn.disabled=false;
+   rosterRows.replaceChildren();rosterStatus.textContent='';
+ }
+ async function openRoster(){
+   if(!active||rosterBtn.disabled||rosterBtn.classList.contains('hidden'))return;
+   if(Date.now()>=expiresAt){exit();setNotice('Phiên Cloud đã hết hạn. Vui lòng đăng nhập lại.');return;}
+   const seq=epoch;
+   rosterBtn.disabled=true;rosterBtn.setAttribute('aria-expanded','true');rosterPanel.classList.remove('hidden');
+   rosterRows.replaceChildren();rosterStatus.textContent='Đang tải danh sách…';
+   try {
+     const rows=await window.TW0912CloudSession.members();
+     if(!active||seq!==epoch)return;
+     if(Date.now()>=expiresAt){exit();setNotice('Phiên Cloud đã hết hạn. Vui lòng đăng nhập lại.');return;}
+     const nodes=rows.map(row=>{
+       if(!row||typeof row.name!=='string'||typeof row.role!=='string')throw Error('ROSTER_ROW');
+       const role={APPROVER:'Người phê duyệt',ADMIN:'Quản trị',MEMBER:'Thành viên'}[row.role]||row.role;
+       return make('li',row.name+' · '+role);
+     });
+     rosterRows.replaceChildren(...nodes);
+     rosterStatus.textContent=nodes.length?'Chỉ xem · '+nodes.length+' thành viên':'Không có thành viên để hiển thị.';
+   } catch(_) {
+     if(active&&seq===epoch)rosterStatus.textContent='Không xem được danh sách. Kiểm tra phiên Admin rồi thử lại.';
+   } finally {if(seq===epoch)rosterBtn.disabled=false;}
+ }
  const fmt={PENDING:'Chờ xác nhận',IN_PROGRESS:'Đang thực hiện',WAITING_REVIEW:'Chờ duyệt hoàn thành',REJECTED:'Đã từ chối',COMPLETED:'Đã hoàn thành'};
  let active=false, timer=null, expiresAt=0, busy=false, epoch=0;
  function setNotice(msg){notice.textContent=msg;notice.classList.toggle('hidden',!msg);}
@@ -4819,14 +4863,14 @@ window.addEventListener('DOMContentLoaded', () => {
    const cloud=mode.value==='cloud';
    lead.textContent=cloud?'TeamWork Cloud: xem công việc được giao sau khi xác thực với máy chủ.':'Bản trên máy: dữ liệu lưu trên thiết bị, không đồng bộ Cloud hoặc gửi Telegram.';
    pin.placeholder=cloud?'Nhập PIN Cloud':'Nhập mã PIN';
-   pin.inputMode=cloud?'numeric':'text';
+   syncKeyboard();
    forgotBtn.classList.toggle('hidden',cloud);
    if(cloud)closeForgotPinView();
    setNotice('');
  }
  function exit(){
    active=false; expiresAt=0; ++epoch; clearInterval(timer); timer=null;
-   window.TW0912CloudSession.logout();
+   window.TW0912CloudSession.logout();clearRoster();
    output.replaceChildren();stage.classList.add('hidden');form.classList.remove('hidden');
    username.value=''; pin.value=''; updateMode(); username.focus();
  }
@@ -4854,18 +4898,20 @@ window.addEventListener('DOMContentLoaded', () => {
    e.preventDefault(); if(busy||active)return;
    if(mode.value==='local'){handleLogin();return;}
    const name=username.value.trim(), secret=pin.value; pin.value='';
-   if(!name||!/^[0-9]{6,12}$/.test(secret)){setNotice('Nhập tên tài khoản và PIN Cloud từ 6–12 chữ số. Nếu dùng PIN cũ trên máy, chọn Bản trên máy ngay trong khung này.');return;}
+   const admin=name.toLowerCase()==='admin';
+   if(!name||!(admin?/^[A-Za-z0-9]{10,64}$/:/^[0-9]{6,12}$/).test(secret)){setNotice(admin?'Nhập mã Admin từ 10–64 ký tự, gồm chữ cái không dấu hoặc chữ số.':'Nhập tên tài khoản và PIN Cloud từ 6–12 chữ số. Nếu dùng PIN cũ trên máy, chọn Bản trên máy ngay trong khung này.');return;}
    busy=true;loginBtn.disabled=mode.disabled=true;const seq=++epoch;setNotice('Đang xác thực…');
    try {
      const ok=await window.TW0912CloudSession.login(name,secret);
      if(seq!==epoch)return;
      if(!ok){setNotice('Không xác thực được tài khoản Cloud. Không tự chuyển sang bản trên máy.');return;}
      active=true;expiresAt=Date.now()+1800000;setNotice('');form.classList.add('hidden');stage.classList.remove('hidden');
+     rosterBtn.classList.toggle('hidden',!admin);
      state.textContent='Đang đọc công việc…';timer=setInterval(refresh,15000);
    }catch(_){if(seq===epoch)setNotice('Không kết nối được máy chủ Cloud. Vui lòng thử lại.');}
    finally {busy=false;loginBtn.disabled=mode.disabled=false;if(seq===epoch&&active)void refresh();}
  });
- mode.addEventListener('change',updateMode);readBtn.addEventListener('click',refresh);exitBtn.addEventListener('click',exit);
+ mode.addEventListener('change',updateMode);username.addEventListener('input',syncKeyboard);readBtn.addEventListener('click',refresh);exitBtn.addEventListener('click',exit);rosterBtn.addEventListener('click',openRoster);
  document.addEventListener('visibilitychange',()=>{if(active)void refresh();});
  updateMode();
 })();
