@@ -4824,7 +4824,14 @@ window.addEventListener('DOMContentLoaded', () => {
       || !Array.isArray(r.notices) || r.notices.length>30) throw Error('CLOUD_GROUP_NOTICES_UNAVAILABLE');
     return r.notices;
   }
-  window.TW0912CloudSession=Object.freeze({login,read,members,groupNotices,logout});
+  async function assignPilot(fields) {
+    if(!session) throw Error('CLOUD_AUTH_REQUIRED');
+    const e=generation, token=session;
+    const r=await call('TW0912_ASSIGN_PILOT',{session:token,requestId:fields.requestId,title:fields.title,due:fields.due});
+    if(e!==generation || session!==token) throw Error('CLOUD_SESSION_CHANGED');
+    return r;
+  }
+  window.TW0912CloudSession=Object.freeze({login,read,members,groupNotices,assignPilot,logout});
 })();
 (() => {
  'use strict';
@@ -4841,6 +4848,42 @@ window.addEventListener('DOMContentLoaded', () => {
  feedStatus.setAttribute('role','status');
  feed.append(make('h3','Thông báo nhóm'),feedStatus,feedList);
  output.after(feed);
+ const assignPanel=make('section'), assignForm=make('form'), assignState=make('p');
+ assignPanel.hidden=true;
+ assignPanel.setAttribute('aria-label','Giao việc');
+ assignState.setAttribute('role','status');
+ const ttl=make('input'), due=make('input');
+ ttl.required=true;ttl.maxLength=160;
+ due.type='date';due.required=true;
+ const tLabel=make('label','Tên công việc'), dLabel=make('label','Hạn hoàn thành');
+ tLabel.append(ttl);dLabel.append(due);
+ const submit=make('button','Giao việc');submit.type='submit';
+ assignForm.style.display='grid';assignForm.style.gap='0.65rem';
+ assignForm.append(tLabel,dLabel,submit);
+ assignPanel.append(make('h3','Giao việc'),make('p','[TWS-TEST] Giao việc Phúc Lộc · Phúc Lộc phụ trách chính · user1 chỉ nhận thông báo trong TeamWork.'),assignForm,assignState);
+ feed.before(assignPanel);
+ let assignAttempt=null;
+ assignForm.addEventListener('submit',async ev=>{
+   ev.preventDefault();
+   if(!active||assignPanel.hidden||submit.disabled)return;
+   if(Date.now()>=expiresAt){exit();setNotice('Phiên Cloud đã hết hạn. Vui lòng đăng nhập lại.');return;}
+   const title=ttl.value.trim(), end=due.value, e=epoch;
+   if(!title||!end)return;
+   if(!assignAttempt||assignAttempt.title!==title||assignAttempt.due!==end) assignAttempt={title,due:end,requestId:crypto.randomUUID()};
+   submit.disabled=true;assignState.textContent='Đang giao việc…';
+   try{
+     const r=await window.TW0912CloudSession.assignPilot(assignAttempt);
+     if(!active||e!==epoch)return;
+     if(r.ok!==true||r.task_id!==assignAttempt.requestId){
+       assignState.textContent=r.error==='ASSIGN_INVALID'?'Kiểm tra tên và ngày hoàn thành.':r.error==='ASSIGN_EXISTS'?'Dự án đã có việc cho ca này. Không tạo thêm.':'Chưa xác nhận giao việc. Thử lại với cùng nội dung để tránh tạo trùng.';
+       return;
+     }
+     assignState.textContent='Đã giao Phúc Lộc · Mã việc: '+r.task_id;
+     assignAttempt=null;assignForm.reset();
+     void refresh();
+   }catch(_){if(active&&e===epoch)assignState.textContent='Chưa có biên nhận. Thử lại với cùng nội dung để tránh tạo trùng.';}
+   finally{if(e===epoch)submit.disabled=false;}
+ });
  let noticeEpoch=null;
  async function refreshGroupNotices(){
    if(!active||document.hidden||noticeEpoch===epoch)return;
@@ -4905,7 +4948,7 @@ window.addEventListener('DOMContentLoaded', () => {
  }
  function exit(){
    active=false; expiresAt=0; ++epoch; clearInterval(timer); timer=null;
-   window.TW0912CloudSession.logout();clearRoster();feedList.replaceChildren();feedStatus.textContent='';
+   window.TW0912CloudSession.logout();clearRoster();feedList.replaceChildren();feedStatus.textContent='';assignPanel.hidden=true;assignForm.reset();assignState.textContent='';assignAttempt=null;submit.disabled=false;
    output.replaceChildren();stage.classList.add('hidden');form.classList.remove('hidden');
    username.value=''; pin.value=''; updateMode(); username.focus();
  }
@@ -4943,6 +4986,7 @@ window.addEventListener('DOMContentLoaded', () => {
      if(!ok){setNotice('Không xác thực được tài khoản Cloud. Không tự chuyển sang bản trên máy.');return;}
      active=true;expiresAt=Date.now()+1800000;setNotice('');form.classList.add('hidden');stage.classList.remove('hidden');
      rosterBtn.classList.toggle('hidden',!admin);
+     assignPanel.hidden=!admin;
      state.textContent='Đang đọc công việc…';timer=setInterval(refresh,15000);
    }catch(_){if(seq===epoch)setNotice('Không kết nối được máy chủ Cloud. Vui lòng thử lại.');}
    finally {busy=false;loginBtn.disabled=mode.disabled=false;if(seq===epoch&&active)void refresh();}
