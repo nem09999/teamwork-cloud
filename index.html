@@ -2229,12 +2229,12 @@ function openTaskExtensionModal(taskId) {
  <div class="modal-head"><h3>Đề nghị nhập lý do xin gia hạn</h3><button class="btn-secondary" onclick="closeDynamicModal()">✕</button></div>
  <div style="font-size:12.5px;color:#93c5fd;margin-bottom:10px;">Công việc: <strong>${t.title}</strong> • Hạn hiện tại: <strong>${t.deadline || 'Chưa đặt'}</strong></div>
  <div class="form-group">
- <label>Lý do xin gia hạn *</label>
- <textarea id="extReasonInput" rows="3" placeholder="Nêu rõ nguyên nhân trễ tiến độ và giải pháp khắc phục..."></textarea>
+ <label for="extNewDeadlineInput">Ngày gia hạn mới *</label>
+ <input id="extNewDeadlineInput" class="date-pick-input" type="text" readonly placeholder="Bấm để chọn ngày/tháng/năm" onclick="window.TeamWorkDatePicker.open('extNewDeadlineInput', false)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.TeamWorkDatePicker.open('extNewDeadlineInput', false)}">
  </div>
  <div class="form-group">
- <label>Mốc thời gian đề xuất gia hạn (bấm để chọn lịch) *</label>
- <input id="extNewDeadlineInput" class="date-pick-input" type="text" readonly placeholder="Chọn dd/mm/yyyy..." onclick="window.TeamWorkDatePicker.open('extNewDeadlineInput', false)">
+ <label for="extReasonInput">Lý do xin gia hạn *</label>
+ <textarea id="extReasonInput" rows="3" placeholder="Nêu rõ nguyên nhân trễ tiến độ và giải pháp khắc phục..."></textarea>
  </div>
  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
  <button type="button" class="btn-secondary" onclick="closeDynamicModal()">Hủy</button>
