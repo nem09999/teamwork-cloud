@@ -4816,7 +4816,15 @@ window.addEventListener('DOMContentLoaded', () => {
       || !Array.isArray(r.members) || r.members.length>200) throw Error('CLOUD_ROSTER_UNAVAILABLE');
     return r.members;
   }
-  window.TW0912CloudSession=Object.freeze({login,read,members,logout});
+  async function groupNotices() {
+    if(!session) throw Error('CLOUD_AUTH_REQUIRED');
+    const e=generation, token=session;
+    const r=await call('TW0912_READ_GROUP_NOTICES',{session:token});
+    if(e!==generation || session!==token || r.ok!==true || r.source!=='SUPABASE_GROUP_NOTICES'
+      || !Array.isArray(r.notices) || r.notices.length>30) throw Error('CLOUD_GROUP_NOTICES_UNAVAILABLE');
+    return r.notices;
+  }
+  window.TW0912CloudSession=Object.freeze({login,read,members,groupNotices,logout});
 })();
 (() => {
  'use strict';
@@ -4828,6 +4836,33 @@ window.addEventListener('DOMContentLoaded', () => {
  const readBtn=by('twCloudReadRefresh'), exitBtn=by('twCloudReadLogout');
  const rosterBtn=by('twCloudRosterOpen'), rosterPanel=by('twCloudRosterPanel');
  const rosterRows=by('twCloudRosterRows'), rosterStatus=by('twCloudRosterStatus');
+ const feed=make('section'), feedList=make('ul'), feedStatus=make('p');
+ feed.setAttribute('aria-label','Thông báo nhóm');
+ feedStatus.setAttribute('role','status');
+ feed.append(make('h3','Thông báo nhóm'),feedStatus,feedList);
+ output.after(feed);
+ let noticeEpoch=null;
+ async function refreshGroupNotices(){
+   if(!active||document.hidden||noticeEpoch===epoch)return;
+   const e=epoch; noticeEpoch=e;
+   try{
+     const rows=await window.TW0912CloudSession.groupNotices();
+     if(!active||e!==epoch||Date.now()>=expiresAt)return;
+     const unique=new Set();
+     const items=rows.map(n=>{
+       if(!n||typeof n.task_id!=='string'||unique.has(n.task_id)||typeof n.task_title!=='string'||typeof n.group_name!=='string')throw Error('NOTICE_ROW');
+       unique.add(n.task_id);
+       return make('li','Giao việc: '+n.task_title+' · '+n.group_name);
+     });
+     feedList.replaceChildren(...items);
+     feedStatus.textContent=items.length?'Chỉ xem':'Không có thông báo giao việc mới.';
+   }catch(_){
+     if(active&&e===epoch){
+       feedList.replaceChildren();
+       feedStatus.textContent='Chưa đọc được thông báo nhóm. Bấm Cập nhật trạng thái để thử lại.';
+     }
+   }finally{if(noticeEpoch===e)noticeEpoch=null;}
+ }
  const syncKeyboard=()=>{pin.inputMode='text';};
  const acceptsMemberCode=value=>((Array.from(value).length>=6 && Array.from(value).length<=8 && !/[\u0000-\u001f\u007f-\u009f]/.test(value)) || /^[0-9]{9,12}$/.test(value));
  function clearRoster(){
@@ -4870,7 +4905,7 @@ window.addEventListener('DOMContentLoaded', () => {
  }
  function exit(){
    active=false; expiresAt=0; ++epoch; clearInterval(timer); timer=null;
-   window.TW0912CloudSession.logout();clearRoster();
+   window.TW0912CloudSession.logout();clearRoster();feedList.replaceChildren();feedStatus.textContent='';
    output.replaceChildren();stage.classList.add('hidden');form.classList.remove('hidden');
    username.value=''; pin.value=''; updateMode(); username.focus();
  }
@@ -4878,6 +4913,7 @@ window.addEventListener('DOMContentLoaded', () => {
    if(!active||busy||document.hidden)return;
    if(Date.now()>=expiresAt){exit();setNotice('Phiên Cloud đã hết hạn. Vui lòng đăng nhập lại.');return;}
    busy=true; const seq=epoch;
+   void refreshGroupNotices();
    try{
      const r=await window.TW0912CloudSession.read();
      if(seq!==epoch)return;
