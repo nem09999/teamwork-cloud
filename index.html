@@ -4828,8 +4828,8 @@ window.addEventListener('DOMContentLoaded', () => {
  const readBtn=by('twCloudReadRefresh'), exitBtn=by('twCloudReadLogout');
  const rosterBtn=by('twCloudRosterOpen'), rosterPanel=by('twCloudRosterPanel');
  const rosterRows=by('twCloudRosterRows'), rosterStatus=by('twCloudRosterStatus');
- const isAdminName=()=>username.value.trim().toLowerCase()==='admin';
- const syncKeyboard=()=>{pin.inputMode=mode.value==='cloud'&&!isAdminName()?'numeric':'text';};
+ const syncKeyboard=()=>{pin.inputMode='text';};
+ const acceptsMemberCode=value=>((Array.from(value).length>=6 && Array.from(value).length<=8 && !/[\u0000-\u001f\u007f-\u009f]/.test(value)) || /^[0-9]{9,12}$/.test(value));
  function clearRoster(){
    rosterBtn.classList.add('hidden');rosterPanel.classList.add('hidden');
    rosterBtn.setAttribute('aria-expanded','false');rosterBtn.disabled=false;
@@ -4899,7 +4899,7 @@ window.addEventListener('DOMContentLoaded', () => {
    if(mode.value==='local'){handleLogin();return;}
    const name=username.value.trim(), secret=pin.value; pin.value='';
    const admin=name.toLowerCase()==='admin';
-   if(!name||!(admin?/^[A-Za-z0-9]{10,64}$/:/^[0-9]{6,12}$/).test(secret)){setNotice(admin?'Nhập mã Admin từ 10–64 ký tự, gồm chữ cái không dấu hoặc chữ số.':'Nhập tên tài khoản và PIN Cloud từ 6–12 chữ số. Nếu dùng PIN cũ trên máy, chọn Bản trên máy ngay trong khung này.');return;}
+   if(!name||!(admin?/^[A-Za-z0-9]{10,64}$/.test(secret):acceptsMemberCode(secret))){setNotice(admin?'Nhập mã Admin từ 10–64 ký tự, gồm chữ cái không dấu hoặc chữ số.':'Nhập tên tài khoản và mã đăng nhập 6–8 ký tự. Không bắt buộc là số.');return;}
    busy=true;loginBtn.disabled=mode.disabled=true;const seq=++epoch;setNotice('Đang xác thực…');
    try {
      const ok=await window.TW0912CloudSession.login(name,secret);
