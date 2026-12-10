@@ -317,10 +317,9 @@
 <div id="loginScreen">
  <div class="login-box">
  <h2 class="tw-brand-wrap"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMzIgNzAiPgo8ZGVmcz4KIDxsaW5lYXJHcmFkaWVudCBpZD0iZmFjZSIgeDI9IjAiIHkyPSIxIiBncmFkaWVudFVuaXRzPSJvYmplY3RCb3VuZGluZ0JveCI+PHN0b3Agc3RvcC1jb2xvcj0iI2ZmZjBjNyIvPjxzdG9wIG9mZnNldD0iLjI4IiBzdG9wLWNvbG9yPSIjZWFjNDhkIi8+PHN0b3Agb2Zmc2V0PSIuNTIiIHN0b3AtY29sb3I9IiNmNmRiYTgiLz48c3RvcCBvZmZzZXQ9Ii43OCIgc3RvcC1jb2xvcj0iI2JkODE0YiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2U5YmQ4NiIvPjwvbGluZWFyR3JhZGllbnQ+CiA8bGluZWFyR3JhZGllbnQgaWQ9InJpbSI+PHN0b3Agc3RvcC1jb2xvcj0iI2ZmZjRkNiIvPjxzdG9wIG9mZnNldD0iLjQ4IiBzdG9wLWNvbG9yPSIjYWM3MzQyIi8+PHN0b3Agb2Zmc2V0PSIuNyIgc3RvcC1jb2xvcj0iI2ZmZTRhYyIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzg3NTEyOCIvPjwvbGluZWFyR3JhZGllbnQ+CiA8cGF0aCBpZD0idHciIGQ9Ik0xMCAxMEg2NUw2MSAyMkg0MUwzMCA1M0gxNkwyNyAyMkg1WiBNNTMgMjZINjZMNjcgNDNMNzggMzBIODhMOTEgNDRMMTA2IDEwSDEyMUwxMDAgNTNIODZMODIgNDJMNzIgNTNINThaIi8+CjwvZGVmcz4KPHVzZSBocmVmPSIjdHciIHg9IjgiIHk9IjkiIGZpbGw9IiMyMTE0MGUiIG9wYWNpdHk9Ii44IiBzdHJva2U9IiMyMTE0MGUiIHN0cm9rZS13aWR0aD0iNCIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iNyIgeT0iOCIgZmlsbD0iIzYyMzcxNyIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iNiIgeT0iNyIgZmlsbD0iIzc1NDcyMyIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iNSIgeT0iNiIgZmlsbD0iIzhmNWEzNCIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iNCIgeT0iNSIgZmlsbD0iIzcwNDIyMiIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iMyIgeT0iNCIgZmlsbD0iIzliNjIzNiIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iMiIgeT0iMyIgZmlsbD0iI2FjNzI0NSIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iMSIgeT0iMiIgZmlsbD0iI2JjOGI1ZCIvPgo8dXNlIGhyZWY9IiN0dyIgZmlsbD0idXJsKCNmYWNlKSIgc3Ryb2tlPSJ1cmwoI3JpbSkiIHN0cm9rZS13aWR0aD0iMS4zIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CjxwYXRoIGQ9Ik0xMSAxMkg2Mk01NCAyOEg2M00xMDcgMTJIMTE4IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmY0ZDUiIHN0cm9rZS13aWR0aD0iMSIgb3BhY2l0eT0iLjgiLz4KPC9zdmc+Cg==" class="tw-logo-img" alt="TW"><span>TeamWork <span style="font-size:12px;color:#94a3b8;font-weight:600;">v2.4.4</span></span></h2>
- <p id="twLoginModeNote">Đăng nhập TeamWork</p>
+ <p>Đăng nhập TeamWork Cloud</p>
  <div id="loginErrorBox" class="hidden"></div>
  <form id="loginFormView" autocomplete="off">
- <div class="form-group"><label for="loginDataMode">Kết nối dữ liệu</label><select id="loginDataMode"><option value="cloud">TeamWork Cloud</option><option value="local">Bản trên máy</option></select></div>
  <div class="form-group">
  <label for="loginUsername">Tên đăng nhập</label>
  <input id="loginUsername" type="text" autocapitalize="none" spellcheck="false" placeholder="Nhập tên đăng nhập" autocomplete="off">
@@ -336,7 +335,6 @@
  </div>
  <div style="display:flex;gap:8px;">
  <button type="submit" id="twMainSignIn" class="btn-primary" style="flex:1;">Đăng nhập</button>
- <button type="button" id="twMainForgot" class="btn-secondary" onclick="openForgotPinView()">Quên PIN</button>
  </div>
  </form>
  <div id="twCloudInstallLogin">
@@ -357,16 +355,6 @@
  <button type="button" class="btn-secondary hidden" id="twCloudRosterOpen" aria-controls="twCloudRosterPanel" aria-expanded="false">Thành viên</button>
           <button type="button" class="btn-secondary" id="twCloudReadLogout">Đăng xuất</button>
  </section>
- <div id="forgotPinView" class="hidden">
- <div class="form-group">
- <label>Tên đăng nhập cần cấp lại PIN</label>
- <input id="forgotUsername" type="text" placeholder="Nhập tên đăng nhập...">
- </div>
- <div style="display:flex;gap:8px;">
- <button type="button" class="btn-primary" style="flex:1;" onclick="handleSendResetPinTelegram()">Gửi PIN mới qua Telegram</button>
- <button type="button" class="btn-secondary" onclick="closeForgotPinView()">Quay lại</button>
- </div>
- </div>
  </div>
 </div>
 
@@ -978,21 +966,6 @@ function enterAppSession(userObj) {
  writeAuditLog('Đăng nhập', `${userObj.full_name} đăng nhập phiên ${APP_VERSION}`);
 }
 
-// -- Xử lý đăng nhập bằng Tên đăng nhập & Mã PIN
-function handleLogin() {
- const uname = String(document.getElementById('loginUsername').value || '').trim().toLowerCase();
- const pin = String(document.getElementById('loginPin').value || '').trim();
- const errBox = document.getElementById('loginErrorBox');
- const found = allUsers.find(u => String(u.username).toLowerCase() === uname && String(u.pin) === pin);
- if (!found) {
- errBox.textContent = 'Sai tên đăng nhập hoặc mã PIN. Vui lòng kiểm tra lại.';
- errBox.classList.remove('hidden');
- return;
- }
- document.getElementById('loginPin').value = '';
- enterAppSession(found);
-}
-
 // -- Đăng xuất khỏi phiên làm việc
 function handleLogout() {
  writeAuditLog('Đăng xuất', `${currentUser ? currentUser.full_name : ''} đăng xuất`);
@@ -1002,20 +975,6 @@ function handleLogout() {
  document.getElementById('loginScreen').classList.remove('hidden');
 }
 
-// -- Mở/đóng giao diện quên mã PIN
-function openForgotPinView() {
- document.getElementById('loginFormView').classList.add('hidden');
- document.getElementById('forgotPinView').classList.remove('hidden');
-}
-function closeForgotPinView() {
- document.getElementById('forgotPinView').classList.add('hidden');
- document.getElementById('loginFormView').classList.remove('hidden');
-}
-
-// -- Gửi PIN mới qua Telegram Bot
-async function handleSendResetPinTelegram() {
- return TWDialog.alert('Chế độ Local', 'Không gửi hoặc đặt lại PIN qua Telegram trên bản Local. Liên hệ quản trị viên.');
-}
 async function callGasWebhook(action, dataPayload) {
  return {ok:false,error:'CLOUD_AUTH_REQUIRED',simulated:false};
 }
@@ -4883,9 +4842,9 @@ window.addEventListener('DOMContentLoaded', () => {
  'use strict';
  const by=id=>document.getElementById(id);
  const make=(tag,txt)=>{const x=document.createElement(tag);if(txt)x.textContent=txt;return x;};
- const form=by('loginFormView'), mode=by('loginDataMode'), username=by('loginUsername'), pin=by('loginPin');
- const notice=by('loginErrorBox'), loginBtn=by('twMainSignIn'), forgotBtn=by('twMainForgot');
- const accountControls=by('twRememberAccountControls'), rememberAccount=by('twRememberAccount'), savedAccountChoice=by('twSavedAccountChoice');
+ const form=by('loginFormView'), username=by('loginUsername'), pin=by('loginPin');
+ const notice=by('loginErrorBox'), loginBtn=by('twMainSignIn');
+ const rememberAccount=by('twRememberAccount'), savedAccountChoice=by('twSavedAccountChoice');
  const savedAccountKey='tw-cloud-saved-username-v1';
  function readSavedAccount(){
    try { const value=localStorage.getItem(savedAccountKey); return typeof value==='string'&&value.length<=254?value:''; }
@@ -4900,7 +4859,7 @@ window.addEventListener('DOMContentLoaded', () => {
  showSavedAccount();
  savedAccountChoice.addEventListener('click',()=>{
    const saved=readSavedAccount();
-   if(mode.value!=='cloud'||!saved)return;
+   if(!saved)return;
    username.value=saved;pin.value='';syncKeyboard();pin.focus();
  });
  rememberAccount.addEventListener('change',()=>{
@@ -5211,14 +5170,9 @@ window.addEventListener('DOMContentLoaded', () => {
  const fmt={PENDING:'Chờ xác nhận',IN_PROGRESS:'Đang thực hiện',WAITING_REVIEW:'Chờ duyệt hoàn thành',REJECTED:'Đã từ chối',COMPLETED:'Đã hoàn thành',DONE:'Đã hoàn thành'};
  let active=false, timer=null, expiresAt=0, busy=false, epoch=0;
  function setNotice(msg){notice.textContent=msg;notice.classList.toggle('hidden',!msg);}
- function updateMode(){
-   const cloud=mode.value==='cloud';
-   lead.textContent=cloud?'TeamWork Cloud: xem công việc được giao sau khi xác thực với máy chủ.':'Bản trên máy: dữ liệu lưu trên thiết bị, không đồng bộ Cloud hoặc gửi Telegram.';
-   pin.placeholder=cloud?'Nhập PIN Cloud':'Nhập mã PIN';
+ function resetLoginDisplay(){
+   pin.placeholder='Nhập PASS/PIN';
    syncKeyboard();
-   accountControls.hidden=!cloud;
-   forgotBtn.classList.toggle('hidden',cloud);
-   if(cloud)closeForgotPinView();
    setNotice('');
  }
  function exit(){
@@ -5227,7 +5181,7 @@ window.addEventListener('DOMContentLoaded', () => {
    const pwaCloudHelp=document.getElementById('twPwaCloudHelp');pwaCloudHelp.textContent='';pwaCloudHelp.hidden=true;
    window.TW0912CloudSession.logout();clearRoster();closeProjects();feedList.replaceChildren();feedStatus.textContent='';assignPanel.hidden=true;assignForm.reset();assignState.textContent='';assignAttempt=null;submit.disabled=false;
    caseReceipt.textContent='';caseApprovals.hidden=true;caseApprovals.replaceChildren();output.replaceChildren();dueOnly=false;applyDueFilter();stage.classList.add('hidden');form.classList.remove('hidden');
-   username.value=''; pin.value=''; updateMode(); username.focus();
+   username.value=''; pin.value=''; resetLoginDisplay(); username.focus();
  }
  function refresh(force=false){
    if(!active||activeConfirm||reasonOpen||(!force&&(document.hidden||manualEpoch===epoch)))return Promise.resolve(false);
@@ -5375,15 +5329,14 @@ window.addEventListener('DOMContentLoaded', () => {
  }
  form.addEventListener('submit',async e=>{
    e.preventDefault(); if(busy||active)return;
-   if(mode.value==='local'){handleLogin();return;}
    const name=username.value.trim(), secret=pin.value; pin.value='';
    const admin=name.toLowerCase()==='admin';
    if(!name||!(admin?/^[A-Za-z0-9]{10,64}$/.test(secret):acceptsMemberCode(secret))){setNotice(admin?'Nhập mã Admin từ 10–64 ký tự, gồm chữ cái không dấu hoặc chữ số.':'Nhập tên tài khoản và mã đăng nhập 6–8 ký tự. Không bắt buộc là số.');return;}
-   busy=true;loginBtn.disabled=mode.disabled=true;const seq=++epoch;setNotice('Đang xác thực…');
+   busy=true;loginBtn.disabled=true;const seq=++epoch;setNotice('Đang xác thực…');
    try {
      const ok=await window.TW0912CloudSession.login(name,secret);
      if(seq!==epoch)return;
-     if(!ok){setNotice('Không xác thực được tài khoản Cloud. Không tự chuyển sang bản trên máy.');return;}
+     if(!ok){setNotice('Không xác thực được tài khoản Cloud. Vui lòng kiểm tra tên tài khoản và PASS/PIN.');return;}
      rememberVerifiedAccount(name);
      active=true;expiresAt=Date.now()+1800000;setNotice('');form.classList.add('hidden');stage.classList.remove('hidden');
      document.getElementById('twCloudInstallLogin').hidden=true;
@@ -5392,11 +5345,11 @@ window.addEventListener('DOMContentLoaded', () => {
      signedPilotReceiver=name.toLowerCase()==='ploc';
      state.textContent='Đang đọc công việc…';timer=setInterval(refresh,15000);
    }catch(_){if(seq===epoch)setNotice('Không kết nối được máy chủ Cloud. Vui lòng thử lại.');}
-   finally {busy=false;loginBtn.disabled=mode.disabled=false;if(seq===epoch&&active)void refresh();}
+   finally {busy=false;loginBtn.disabled=false;if(seq===epoch&&active)void refresh();}
  });
- mode.addEventListener('change',updateMode);username.addEventListener('input',syncKeyboard);readBtn.addEventListener('click',()=>void manualRefresh());exitBtn.addEventListener('click',exit);rosterBtn.addEventListener('click',openRoster);
+ username.addEventListener('input',syncKeyboard);readBtn.addEventListener('click',()=>void manualRefresh());exitBtn.addEventListener('click',exit);rosterBtn.addEventListener('click',openRoster);
  document.addEventListener('visibilitychange',()=>{if(active)void refresh();});
- updateMode();
+ resetLoginDisplay();
 })();
 </script>
 </body>
