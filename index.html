@@ -340,8 +340,8 @@
 #twCloudProfileHint{font-size:.90rem;margin:0}
 @media(max-width:1040px){#twCloudMenuGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:550px){#twCloudMenuGrid{grid-template-columns:minmax(0,1fr)} #twCloudHeader .tw-cloud-room-label{display:none} #twCloudQuick{width:100%}}
-#twCloudFeatureDialog{width:min(92vw,700px);color:var(--text-main);background:var(--bg-panel);border:1px solid #806043;border-radius:16px;padding:20px}
-#twCloudFeatureDialog::backdrop{background:#050404ac}
+#twCloudFeatureDialog,#twCloudApprovalDialog{width:min(92vw,785px);max-height:90vh;overflow:auto;color:var(--text-main);background:var(--bg-panel);border:1px solid #806043;border-radius:16px;padding:20px}
+#twCloudFeatureDialog::backdrop,#twCloudApprovalDialog::backdrop{background:#050404ac}
 #twCloudFeatureDialog .tw-preview-fields{display:grid;gap:12px;margin:16px 0}
 #twCloudFeatureDialog label{display:grid;gap:5px}
 #twCloudChatGrid{display:grid;grid-template-columns:minmax(180px,22fr) minmax(260px,52fr) minmax(180px,26fr);min-height:440px;margin:16px 0}
@@ -414,6 +414,12 @@
      <button type="button" class="btn-secondary" id="twCloudChatFiles" aria-pressed="false">File</button>
    </nav><div id="twCloudChatResource"></div></section>
  </div>
+ <dialog id="twCloudApprovalDialog" aria-labelledby="twCloudApprovalTitle">
+   <h2 id="twCloudApprovalTitle">Trình phê duyệt</h2>
+   <p id="twCloudApprovalEmpty" role="status"></p>
+   <div id="twCloudApprovalFields"></div>
+   <button type="button" class="btn-secondary" id="twCloudApprovalClose">Đóng</button>
+ </dialog>
  <dialog id="twCloudFeatureDialog" aria-labelledby="twCloudFeatureTitle">
    <h2 id="twCloudFeatureTitle"></h2><p>Chức năng đang được nối. Chưa thể lưu, gửi hoặc thực thi tại đây.</p>
    <div class="tw-preview-fields" id="twCloudFeatureFields"></div>
@@ -5138,7 +5144,7 @@ window.addEventListener('DOMContentLoaded', () => {
  assignForm.append(tLabel,dLabel,submit);
  assignPanel.append(make('h3','Giao việc'),make('p','[TWS-TEST] Giao việc Phúc Lộc · Phúc Lộc phụ trách chính · user1 chỉ nhận thông báo, không có nút xử lý.'),assignForm,assignState);
  feed.before(assignPanel);
- workPanel.append(timeFilter,state,assignPanel,caseReceipt,caseApprovals,output);
+
  const noticeToggle=make('button','Thông báo nhóm');
  noticeToggle.type='button';noticeToggle.className='btn-secondary';noticeToggle.setAttribute('aria-expanded','false');
  feed.id='twOverviewNotices'; feed.hidden=true;noticeToggle.setAttribute('aria-controls',feed.id);
@@ -5148,6 +5154,31 @@ window.addEventListener('DOMContentLoaded', () => {
  });
  const menuGrid=by('twCloudMenuGrid');
  const preview=by('twCloudFeatureDialog'), previewTitle=by('twCloudFeatureTitle'), previewFields=by('twCloudFeatureFields');
+ const approvalDialog=by('twCloudApprovalDialog'), approvalFields=by('twCloudApprovalFields'), approvalEmpty=by('twCloudApprovalEmpty');
+ const receiptOrigin=make('span'), approvalsOrigin=make('span');
+ receiptOrigin.hidden=approvalsOrigin.hidden=true;
+ workPanel.append(timeFilter,state,assignPanel,receiptOrigin,caseReceipt,approvalsOrigin,caseApprovals,output);
+ function setApprovalFeedback(){
+   if(approvalDialog.open)approvalEmpty.textContent=caseApprovals.hidden?'Không có đề nghị gia hạn khả dụng trong luồng đã nối.':'';
+ }
+ function openApprovalInbox(){
+   if(!active||reasonOpen||activeConfirm)return;
+   approvalFields.append(caseReceipt,caseApprovals);approvalDialog.showModal();setApprovalFeedback();
+ }
+ function restoreApprovalNodes(){
+   if(receiptOrigin.isConnected)receiptOrigin.after(caseReceipt);
+   if(approvalsOrigin.isConnected)approvalsOrigin.after(caseApprovals);
+   approvalEmpty.textContent='';
+ }
+ function closeApprovalInbox(){
+   if(activeConfirm||reasonOpen){
+     approvalEmpty.textContent='Hoàn tất hoặc hủy thao tác đang mở trước khi đóng.';
+     return;
+   }
+   approvalDialog.close();restoreApprovalNodes();
+ }
+ by('twCloudApprovalClose').addEventListener('click',closeApprovalInbox);
+ approvalDialog.addEventListener('cancel',e=>{e.preventDefault();closeApprovalInbox();});
  const fieldsByName={
   'Giao việc':['Tên công việc','Người phụ trách','Nhóm / Dự án','Hạn hoàn thành','Nội dung'],
   'Trình phê duyệt':['Tên tờ trình','Người duyệt','Nội dung','Tệp đính kèm'],
@@ -5172,6 +5203,7 @@ window.addEventListener('DOMContentLoaded', () => {
  };
  function openPreview(name){
    if(!active)return;
+   if(name==='Tờ trình chờ tôi duyệt'||name==='Trình phê duyệt'){openApprovalInbox();return;}
    previewTitle.textContent=name;previewFields.replaceChildren();
    for(const caption of fieldsByName[name]??[]){
      const label=make('label',caption), inp=make('input');
@@ -5280,11 +5312,7 @@ window.addEventListener('DOMContentLoaded', () => {
  }
  profileQuick.addEventListener('click',()=>{switchCloudTab('home');revealExtra(profileMenu.box);});
  gAssign.addEventListener('click',()=>openPreview('Giao việc'));
- gApproval.addEventListener('click',()=>{
-   if(!active)return;
-   if(!caseApprovals.hidden){switchCloudTab('home');showTaskPanel(true);caseApprovals.scrollIntoView({block:'nearest'});}
-   else openPreview('Trình phê duyệt');
- });
+ gApproval.addEventListener('click',openApprovalInbox);
  allTasksBtn.setAttribute('aria-controls',workPanel.id);
  allTasksBtn.setAttribute('aria-expanded','false');
  function showTaskPanel(yes){
@@ -5407,7 +5435,7 @@ window.addEventListener('DOMContentLoaded', () => {
    setNotice('');
  }
  function exit(){
-   if(preview.open)preview.close();overview.hidden=true;showAdminMenu(false);switchCloudTab('home');waitingNotice.textContent='';loginScreen.classList.remove('hidden');showTaskPanel(false);workSummary.textContent='';feed.hidden=true;noticeToggle.setAttribute('aria-expanded','false');
+   if(preview.open)preview.close();if(approvalDialog.open){approvalDialog.close();restoreApprovalNodes();}overview.hidden=true;showAdminMenu(false);switchCloudTab('home');waitingNotice.textContent='';loginScreen.classList.remove('hidden');showTaskPanel(false);workSummary.textContent='';feed.hidden=true;noticeToggle.setAttribute('aria-expanded','false');
    loadingAccount=null;active=false; signedPilotReceiver=false;activeConfirm=false;reasonOpen=false;refreshFlight=null;manualEpoch=null;readBtn.disabled=false;readBtn.textContent='Cập nhật trạng thái';expiresAt=0; ++epoch; clearInterval(timer); timer=null;
    document.getElementById('twCloudInstallLogin').hidden=false;
    const pwaCloudHelp=document.getElementById('twPwaCloudHelp');pwaCloudHelp.textContent='';pwaCloudHelp.hidden=true;
@@ -5444,7 +5472,7 @@ window.addEventListener('DOMContentLoaded', () => {
      const validView=view?.ok===true&&Array.isArray(view.actions)&&/^[a-f0-9]{32}$/.test(view.rev||'')&&typeof view.task_id==='string';
      const canOwn=validView&&view.actions.length===3&&ownerActions.every(c=>view.actions.includes(c));
      const canWork=validView&&view.actions.length===3&&workerActions.every(c=>view.actions.includes(c));
-     caseApprovals.hidden=!canOwn;caseApprovals.replaceChildren();
+     caseApprovals.hidden=!canOwn;caseApprovals.replaceChildren();setApprovalFeedback();
      if(canOwn){
        caseApprovals.append(make('h3','Duyệt yêu cầu gia hạn'),make('p','Hạn đề xuất: '+(displayCloudDate(view.proposed_due)||'Chưa rõ')+' · Việc '+view.task_id.slice(-8)),make('p',typeof view.reason==='string'?view.reason:''),renderWorkflow(view,seq));
      }
