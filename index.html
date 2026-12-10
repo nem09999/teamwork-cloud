@@ -4737,7 +4737,7 @@ window.addEventListener('DOMContentLoaded', () => {
 /* TeamWork: authenticated Cloud reads only; never consumes local account ID or stored PIN. */
 (() => {
   "use strict";
-  let session = null, generation = 0;
+  let session = null, generation = 0, firstRead = null;
   const endpoint = () => {
     const raw = document.querySelector('meta[name="tw-gas-primary"]')?.content || '';
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(raw)) throw Error('CLOUD_NOT_CONFIGURED');
@@ -4757,7 +4757,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   async function login(username,pin) {
     const attempt=++generation;
-    session=null;
+    session=null;firstRead=null;
     const token=hex(crypto.getRandomValues(new Uint8Array(32)));
     const hash=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))));
     const res=await call('TW0912_PIN_LOGIN',{username,pin,sessionHash:hash});
@@ -4772,6 +4772,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if(attempt!==generation || readback.ok!==true || readback.source!=='SUPABASE_PIN_TASKS' || !Array.isArray(readback.tasks))
         return false;
       session=token;
+      firstRead={value:readback,generation:attempt,expires:performance.now()+5000};
       return true;
     } finally {
       if(session!==token) void call('TW0912_PIN_LOGOUT',{session:token}).catch(()=>{});
@@ -4780,6 +4781,8 @@ window.addEventListener('DOMContentLoaded', () => {
   async function read() {
     if(!session) throw Error('CLOUD_AUTH_REQUIRED');
     const e=generation, token=session;
+    const recent=firstRead;firstRead=null;
+    if(recent?.generation===e&&recent.expires>performance.now())return recent.value;
     const r=await call('TW0912_READ_TASKS',{session:token});
     if(e!==generation || session!==token) throw Error('CLOUD_SESSION_CHANGED');
     return r;
@@ -4787,7 +4790,7 @@ window.addEventListener('DOMContentLoaded', () => {
   function logout() {
     ++generation;
     const old=session;
-    session=null;
+    session=null;firstRead=null;
     if(old) void call('TW0912_PIN_LOGOUT',{session:old}).catch(()=>{});
   }
   async function members() {
@@ -5330,7 +5333,7 @@ window.addEventListener('DOMContentLoaded', () => {
    const name=username.value.trim(), secret=pin.value; pin.value='';
    const admin=name.toLowerCase()==='admin';
    if(!name||!(admin?/^[A-Za-z0-9]{10,64}$/.test(secret):acceptsMemberCode(secret))){setNotice(admin?'Nhập mã Admin từ 10–64 ký tự, gồm chữ cái không dấu hoặc chữ số.':'Nhập tên tài khoản và mã đăng nhập 6–8 ký tự. Không bắt buộc là số.');return;}
-   busy=true;loginBtn.disabled=true;const seq=++epoch;setNotice('Đang xác thực…');
+   busy=true;loginBtn.disabled=true;loginBtn.setAttribute('aria-busy','true');const seq=++epoch;setNotice('');
    try {
      const ok=await window.TW0912CloudSession.login(name,secret);
      if(seq!==epoch)return;
@@ -5343,7 +5346,7 @@ window.addEventListener('DOMContentLoaded', () => {
      signedPilotReceiver=name.toLowerCase()==='ploc';
      state.textContent='Đang đọc công việc…';timer=setInterval(refresh,15000);
    }catch(_){if(seq===epoch)setNotice('Không kết nối được máy chủ TeamWork. Vui lòng thử lại.');}
-   finally {busy=false;loginBtn.disabled=false;if(seq===epoch&&active)void refresh();}
+   finally {busy=false;loginBtn.disabled=false;loginBtn.removeAttribute('aria-busy');if(seq===epoch&&active)void refresh();}
  });
  username.addEventListener('input',syncKeyboard);readBtn.addEventListener('click',()=>void manualRefresh());exitBtn.addEventListener('click',exit);rosterBtn.addEventListener('click',openRoster);
  document.addEventListener('visibilitychange',()=>{if(active)void refresh();});
