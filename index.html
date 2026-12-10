@@ -4910,7 +4910,7 @@ window.addEventListener('DOMContentLoaded', () => {
      const items=rows.map(n=>{
        if(!n||typeof n.task_id!=='string'||unique.has(n.task_id)||typeof n.task_title!=='string'||typeof n.group_name!=='string')throw Error('NOTICE_ROW');
        unique.add(n.task_id);
-       return make('li',(n.accepted===true?'Đã xác nhận nhận việc: ':'Giao việc: ')+n.task_title+' · '+n.group_name);
+       return make('li',(n.extension_pending===true?'Đang xin gia hạn: ':n.accepted===true?'Đã xác nhận nhận việc: ':'Giao việc: ')+n.task_title+' · '+n.group_name);
      });
      feedList.replaceChildren(...items);
      feedStatus.textContent=items.length?'Chỉ xem':'Không có thông báo giao việc mới.';
@@ -4988,7 +4988,12 @@ window.addEventListener('DOMContentLoaded', () => {
      const nodes=r.tasks.map(x=>{
        if(!x||typeof x.id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(x.id)||typeof x.content!=='string'||typeof x.status!=='string'||seen.has(x.id.toLowerCase()))throw Error('ROW');
        seen.add(x.id.toLowerCase());const li=make('li');
-       li.append(make('strong',x.content||'Công việc'),make('p',(fmt[x.status]||x.status)+(x.due_time?' · Hạn: '+x.due_time:'')),make('small','Mã việc: '+x.id));
+       let waitingRenewal=false;
+       if(x.status==='IN_PROGRESS'&&typeof x.reply_note==='string'&&x.reply_note.startsWith('TWXN0912|')){
+         try{waitingRenewal=JSON.parse(x.reply_note.slice(9)).state==='PENDING';}catch(_){}
+       }
+       const statusText=waitingRenewal?'Chờ phê duyệt gia hạn':(fmt[x.status]||x.status);
+       li.append(make('strong',x.content||'Công việc'),make('p',statusText+(x.due_time?' · Hạn: '+x.due_time:'')),make('small','Mã việc: '+x.id));
        if(signedPilotReceiver && x.status==='PENDING' && x.content.startsWith('[TWS-RETEST] ')){
          const bar=make('div'), box=make('div'), cue=make('p'), input=make('textarea');
          bar.setAttribute('data-tw','assignment-actions-v85');
@@ -4997,6 +5002,9 @@ window.addEventListener('DOMContentLoaded', () => {
          const action=(label,cls)=>{const el=make('button',label);el.type='button';el.className=cls;return el;};
          const accept=action('Xác nhận','btn-primary'), reject=action('Từ chối','btn-secondary');
          const other=action('Lý do khác','btn-secondary'), send=action('Gửi phản hồi','btn-primary'), cancel=action('Quay lại','btn-secondary');
+         for(const [el,bg] of [[accept,'#17623b'],[reject,'#a12d39'],[other,'#205496']]){
+           el.style.setProperty('background',bg);el.style.setProperty('color','#fff');el.style.setProperty('border-color',bg);
+         }
          const buttons=[accept,reject,other,send,cancel];
          const closeReason=()=>{box.hidden=true;reasonOpen=false;accept.disabled=reject.disabled=false;};
          const submitReply=async choice=>{
@@ -5007,7 +5015,7 @@ window.addEventListener('DOMContentLoaded', () => {
            activeConfirm=true;buttons.forEach(b=>b.disabled=true);cue.textContent='Đang gửi…';
            let reread=false;
            try{
-             const ans=await window.TW0912CloudSession.replyRetry(x.id,choice,note,typeof x.reply_note==='string'?x.reply_note:null);
+             const ans=await window.TW0912CloudSession.replyRetry(x.id,choice,note,typeof x.reply_note==='string'&&x.reply_note.length?x.reply_note:null);
              if(!active||seq!==epoch)return;
              const wanted={ACCEPT:'IN_PROGRESS',REJECT:'REJECTED',OTHER:'PENDING'}[choice];
              if(ans.ok===true&&ans.task_id===x.id&&ans.status===wanted){
