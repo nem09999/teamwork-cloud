@@ -4981,16 +4981,18 @@ window.addEventListener('DOMContentLoaded', () => {
    try{
      const {notices:rows,events}=await window.TW0912CloudSession.groupNotices();
      if(!active||e!==epoch||Date.now()>=expiresAt)return false;
-     const uniqueEvents=new Set(), tasksWithEvents=new Set(), unique=new Set(), timeline=[];
+     const uniqueEvents=new Set(), tasksWithEvents=new Set(), completedEvents=new Set(), unique=new Set(), timeline=[];
      const formatAt=s=>{const d=new Date(s);return Number.isFinite(d.getTime())?d.toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';};
-     const texts={REQUESTED:(name,day)=>'Dự án “'+name+'” đang xin gia hạn đến ngày '+day+'.',APPROVED:(name,day)=>'Dự án “'+name+'” đã được phê duyệt gia hạn đến ngày '+day+'.',REJECTED:(name,day)=>'Yêu cầu gia hạn đến ngày '+day+' của dự án “'+name+'” đã bị từ chối.',RESPONDED:(name,day)=>'Dự án “'+name+'” đã nhận phản hồi về yêu cầu gia hạn đến ngày '+day+'.'};
+     const texts={REQUESTED:(name,day)=>'Dự án “'+name+'” đang xin gia hạn đến ngày '+day+'.',APPROVED:(name,day)=>'Dự án “'+name+'” đã được phê duyệt gia hạn đến ngày '+day+'.',REJECTED:(name,day)=>'Yêu cầu gia hạn đến ngày '+day+' của dự án “'+name+'” đã bị từ chối.',RESPONDED:(name,day)=>'Dự án “'+name+'” đã nhận phản hồi về yêu cầu gia hạn đến ngày '+day+'.',COMPLETION_SUBMITTED:(name)=>'Công việc thuộc dự án “'+name+'” đã được báo hoàn thành, đang chờ duyệt.',COMPLETED:(name)=>'Công việc thuộc dự án “'+name+'” đã được duyệt hoàn thành.'};
      for(const n of events){
        if(!n||typeof n.event_id!=='string'||uniqueEvents.has(n.event_id)||typeof n.task_id!=='string'||typeof n.task_title!=='string'||typeof n.group_name!=='string'||!Object.hasOwn(texts,n.kind))continue;
-       const day=displayCloudDate(n.due_date), when=formatAt(n.sent_at);
-       if(!day||!when)continue;
-       uniqueEvents.add(n.event_id);tasksWithEvents.add(n.task_id);
+       const completion=n.kind==='COMPLETION_SUBMITTED'||n.kind==='COMPLETED';
+       const day=displayCloudDate(n.due_date), when=n.sent_at?formatAt(n.sent_at):'';
+       if(!completion&&(!day||!when))continue;
+       uniqueEvents.add(n.event_id);
+       if(completion)completedEvents.add(n.task_id);else tasksWithEvents.add(n.task_id);
        const li=make('li',texts[n.kind](n.group_name,day));
-       const meta=make('small',n.task_title+' · '+when);meta.style.display='block';li.append(meta);
+       const meta=make('small',n.task_title+(when?' · '+when:''));meta.style.display='block';li.append(meta);
        timeline.push(li);
      }
      for(const n of rows){
@@ -5001,7 +5003,7 @@ window.addEventListener('DOMContentLoaded', () => {
          if(n.extension_pending===true)timeline.push(make('li','Dự án “'+n.group_name+'” đang xin gia hạn'+(current?' · Hạn hiện tại: '+current:'')+' · '+n.task_title));
          else if(approved)timeline.push(make('li',texts.APPROVED(n.group_name,approved)+' · '+n.task_title));
        }
-       timeline.push(make('li',(n.completed===true?'Đã hoàn thành: ':n.accepted===true?'Đã xác nhận nhận việc: ':'Giao việc: ')+context));
+       timeline.push(make('li',(n.completed===true&&!completedEvents.has(n.task_id)?'Đã hoàn thành: ':n.accepted===true?'Đã xác nhận nhận việc: ':'Giao việc: ')+context));
      }
      const items=timeline;
      feedList.replaceChildren(...items);
