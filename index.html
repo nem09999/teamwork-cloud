@@ -317,7 +317,7 @@
 <div id="loginScreen">
  <div class="login-box">
  <h2 class="tw-brand-wrap"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMzIgNzAiPgo8ZGVmcz4KIDxsaW5lYXJHcmFkaWVudCBpZD0iZmFjZSIgeDI9IjAiIHkyPSIxIiBncmFkaWVudFVuaXRzPSJvYmplY3RCb3VuZGluZ0JveCI+PHN0b3Agc3RvcC1jb2xvcj0iI2ZmZjBjNyIvPjxzdG9wIG9mZnNldD0iLjI4IiBzdG9wLWNvbG9yPSIjZWFjNDhkIi8+PHN0b3Agb2Zmc2V0PSIuNTIiIHN0b3AtY29sb3I9IiNmNmRiYTgiLz48c3RvcCBvZmZzZXQ9Ii43OCIgc3RvcC1jb2xvcj0iI2JkODE0YiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2U5YmQ4NiIvPjwvbGluZWFyR3JhZGllbnQ+CiA8bGluZWFyR3JhZGllbnQgaWQ9InJpbSI+PHN0b3Agc3RvcC1jb2xvcj0iI2ZmZjRkNiIvPjxzdG9wIG9mZnNldD0iLjQ4IiBzdG9wLWNvbG9yPSIjYWM3MzQyIi8+PHN0b3Agb2Zmc2V0PSIuNyIgc3RvcC1jb2xvcj0iI2ZmZTRhYyIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzg3NTEyOCIvPjwvbGluZWFyR3JhZGllbnQ+CiA8cGF0aCBpZD0idHciIGQ9Ik0xMCAxMEg2NUw2MSAyMkg0MUwzMCA1M0gxNkwyNyAyMkg1WiBNNTMgMjZINjZMNjcgNDNMNzggMzBIODhMOTEgNDRMMTA2IDEwSDEyMUwxMDAgNTNIODZMODIgNDJMNzIgNTNINThaIi8+CjwvZGVmcz4KPHVzZSBocmVmPSIjdHciIHg9IjgiIHk9IjkiIGZpbGw9IiMyMTE0MGUiIG9wYWNpdHk9Ii44IiBzdHJva2U9IiMyMTE0MGUiIHN0cm9rZS13aWR0aD0iNCIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iNyIgeT0iOCIgZmlsbD0iIzYyMzcxNyIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iNiIgeT0iNyIgZmlsbD0iIzc1NDcyMyIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iNSIgeT0iNiIgZmlsbD0iIzhmNWEzNCIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iNCIgeT0iNSIgZmlsbD0iIzcwNDIyMiIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iMyIgeT0iNCIgZmlsbD0iIzliNjIzNiIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iMiIgeT0iMyIgZmlsbD0iI2FjNzI0NSIvPgo8dXNlIGhyZWY9IiN0dyIgeD0iMSIgeT0iMiIgZmlsbD0iI2JjOGI1ZCIvPgo8dXNlIGhyZWY9IiN0dyIgZmlsbD0idXJsKCNmYWNlKSIgc3Ryb2tlPSJ1cmwoI3JpbSkiIHN0cm9rZS13aWR0aD0iMS4zIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CjxwYXRoIGQ9Ik0xMSAxMkg2Mk01NCAyOEg2M00xMDcgMTJIMTE4IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmY0ZDUiIHN0cm9rZS13aWR0aD0iMSIgb3BhY2l0eT0iLjgiLz4KPC9zdmc+Cg==" class="tw-logo-img" alt="TW"><span>TeamWork <span style="font-size:12px;color:#94a3b8;font-weight:600;">v2.4.4</span></span></h2>
- <p>Đăng nhập TeamWork Cloud</p>
+ <p>Đăng nhập TeamWork</p>
  <div id="loginErrorBox" class="hidden"></div>
  <form id="loginFormView" autocomplete="off">
  <div class="form-group">
@@ -5336,7 +5336,7 @@ window.addEventListener('DOMContentLoaded', () => {
    try {
      const ok=await window.TW0912CloudSession.login(name,secret);
      if(seq!==epoch)return;
-     if(!ok){setNotice('Không xác thực được tài khoản Cloud. Vui lòng kiểm tra tên tài khoản và PASS/PIN.');return;}
+     if(!ok){setNotice('Tên tài khoản hoặc PASS/PIN không đúng. Vui lòng thử lại.');return;}
      rememberVerifiedAccount(name);
      active=true;expiresAt=Date.now()+1800000;setNotice('');form.classList.add('hidden');stage.classList.remove('hidden');
      document.getElementById('twCloudInstallLogin').hidden=true;
@@ -5344,7 +5344,7 @@ window.addEventListener('DOMContentLoaded', () => {
      assignPanel.hidden=!admin;
      signedPilotReceiver=name.toLowerCase()==='ploc';
      state.textContent='Đang đọc công việc…';timer=setInterval(refresh,15000);
-   }catch(_){if(seq===epoch)setNotice('Không kết nối được máy chủ Cloud. Vui lòng thử lại.');}
+   }catch(_){if(seq===epoch)setNotice('Không kết nối được máy chủ TeamWork. Vui lòng thử lại.');}
    finally {busy=false;loginBtn.disabled=false;if(seq===epoch&&active)void refresh();}
  });
  username.addEventListener('input',syncKeyboard);readBtn.addEventListener('click',()=>void manualRefresh());exitBtn.addEventListener('click',exit);rosterBtn.addEventListener('click',openRoster);
