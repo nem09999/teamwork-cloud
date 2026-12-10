@@ -4766,7 +4766,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const r = await fetch(endpoint(), {
       method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'}, credentials:'omit',
       cache:'no-store', referrerPolicy:'no-referrer', body:JSON.stringify({action,...fields}),
-      signal:AbortSignal.timeout(12000)
+      signal:AbortSignal.timeout(action==='TW0912_CASE_ACT'?26000:12000)
     });
     if(!r.ok || !['https://script.google.com','https://script.googleusercontent.com'].includes(new URL(r.url).origin))
       throw Error('CLOUD_RESPONSE_INVALID');
@@ -4845,7 +4845,14 @@ window.addEventListener('DOMContentLoaded', () => {
     if(e!==generation||session!==token)throw Error('CLOUD_SESSION_CHANGED');
     return r;
   }
-  window.TW0912CloudSession=Object.freeze({login,read,members,groupNotices,assignPilot,confirmPilot,replyRetry,logout});
+  async function workflow(action,fields={}) {
+    if(!session) throw Error('CLOUD_AUTH_REQUIRED');
+    const e=generation,token=session;
+    const r=await call(action,{session:token,...fields});
+    if(e!==generation||session!==token)throw Error('CLOUD_SESSION_CHANGED');
+    return r;
+  }
+  window.TW0912CloudSession=Object.freeze({login,read,members,groupNotices,assignPilot,confirmPilot,replyRetry,caseView:()=>workflow('TW0912_CASE_VIEW'),caseAct:fields=>workflow('TW0912_CASE_ACT',fields),logout});
 })();
 (() => {
  'use strict';
@@ -4858,6 +4865,70 @@ window.addEventListener('DOMContentLoaded', () => {
  const rosterBtn=by('twCloudRosterOpen'), rosterPanel=by('twCloudRosterPanel');
  const rosterRows=by('twCloudRosterRows'), rosterStatus=by('twCloudRosterStatus');
  const feed=make('section'), feedList=make('ul'), feedStatus=make('p');
+ const caseReceipt=make('p'), caseApprovals=make('section');
+ caseReceipt.setAttribute('role','status');
+ caseApprovals.setAttribute('aria-label','Duyệt gia hạn');
+ caseApprovals.hidden=true;output.before(caseReceipt,caseApprovals);
+ const workerActions=['COMPLETE','EXTEND','FEEDBACK'], ownerActions=['APPROVE','DENY','RESPOND'];
+ const actionDetails={
+   COMPLETE:['Hoàn thành công việc','#17623b'],EXTEND:['Gia hạn','#205496'],FEEDBACK:['Phản hồi khác','#205496'],
+   APPROVE:['Phê duyệt','#17623b'],DENY:['Từ chối','#a12d39'],RESPOND:['Phản hồi khác','#205496']
+ };
+ function renderWorkflow(v,seq){
+   const panel=make('div'),bar=make('div'),box=make('fieldset'),note=make('textarea'),due=make('input'),caption=make('legend'),inline=make('p');
+   box.hidden=true;due.type='date';due.required=true;note.rows=3;note.maxLength=1000;note.required=true;
+   inline.setAttribute('role','status');const dueLabel=make('label','Ngày gia hạn'),noteLabel=make('label','Lý do hoặc phản hồi');
+   dueLabel.append(make('br'),due);noteLabel.append(make('br'),note);
+   due.addEventListener('keydown',e=>{if(e.key.length===1&&e.key!==' ')e.preventDefault();});
+   const pick=make('button','Chọn ngày');pick.type='button';pick.addEventListener('click',()=>{try{if(due.showPicker)due.showPicker();else due.focus();}catch(_){due.focus();}});dueLabel.append(pick);
+   function btn(text,color){
+      const el=make('button',text);el.type='button';el.className='btn-secondary';
+      if(color){el.style.setProperty('background',color);el.style.setProperty('color','#fff');el.style.setProperty('border-color',color);}
+      return el;
+   }
+   const submitCase=btn('Gửi yêu cầu','#17623b'),cancelCase=btn('Quay lại'),btns=[submitCase,cancelCase,pick];
+   let openChoice=null,attempt=null;
+   function closeBox(){box.hidden=true;reasonOpen=false;openChoice=null;note.value='';due.value='';inline.textContent='';}
+   function openBox(c){
+     if(activeConfirm||reasonOpen||seq!==epoch)return;
+     openChoice=c;caption.textContent=actionDetails[c][0];
+     dueLabel.hidden=c!=='EXTEND';submitCase.textContent=c==='EXTEND'?'Gửi yêu cầu gia hạn':'Gửi phản hồi';
+     box.hidden=false;reasonOpen=true;
+     if(c==='EXTEND')due.focus();else note.focus();
+   }
+   async function submitChoice(c){
+     if(!active||seq!==epoch||activeConfirm)return;
+     if(Date.now()>=expiresAt){exit();setNotice('Phiên Cloud đã hết hạn. Vui lòng đăng nhập lại.');return;}
+     const dueValue=c==='EXTEND'?due.value:null,noteValue=['EXTEND','FEEDBACK','DENY','RESPOND'].includes(c)?note.value.trim():null;
+     if(c==='EXTEND'&&!dueValue){inline.textContent='Chọn ngày gia hạn.';due.focus();return;}
+     if(noteValue===''){inline.textContent='Nhập lý do hoặc phản hồi trước khi gửi.';note.focus();return;}
+     const sig=JSON.stringify([c,dueValue,noteValue]);if(!attempt||attempt.sig!==sig)attempt={op:crypto.randomUUID(),sig};
+     activeConfirm=true;btns.forEach(b=>b.disabled=true);caseReceipt.textContent='Đang gửi '+actionDetails[c][0].toLowerCase()+'…';
+     let reread=false;
+     try{
+       const res=await window.TW0912CloudSession.caseAct({taskId:v.task_id,op:attempt.op,rev:v.rev,choice:c,due:dueValue,note:noteValue});
+       if(!active||seq!==epoch)return;
+       if(res.ok===true){caseReceipt.textContent=res.telegram_sent===true?'Đã ghi nhận và gửi thông báo Telegram.':'Đã ghi nhận trên TeamWork; chưa xác nhận gửi Telegram. Không gửi lại.';closeBox();reread=true;}
+       else if(res.error==='STALE'){caseReceipt.textContent='Việc đã đổi trạng thái. TeamWork đang tải lại.';closeBox();reread=true;}
+       else {caseReceipt.textContent=res.error==='DATE'?'Ngày gia hạn phải sau hạn hiện tại và trong vòng một năm.':res.error==='BUSY'?'Đang có thao tác khác. Chờ cập nhật trước khi thử lại.':'Chưa thực hiện được thao tác.';}
+     }catch(_){if(active&&seq===epoch){caseReceipt.textContent='Chưa có biên nhận. TeamWork đang đọc lại trạng thái; đừng gửi thêm.';closeBox();reread=true;}}
+     finally{if(seq===epoch){activeConfirm=false;btns.forEach(b=>b.disabled=false);if(reread)void refresh();}}
+   }
+   for(const c of v.actions){
+     if(!Object.prototype.hasOwnProperty.call(actionDetails,c))continue;
+     const b=btn(...actionDetails[c]);btns.push(b);
+     b.addEventListener('click',()=>{
+       if(reasonOpen||activeConfirm)return;
+       if(c==='COMPLETE'||c==='APPROVE'){if(window.confirm(c==='COMPLETE'?'Xác nhận đã hoàn thành công việc?':'Phê duyệt hạn mới '+(v.proposed_due||'đã đề xuất')+'?'))void submitChoice(c);}
+       else openBox(c);
+     });bar.append(b);
+   }
+   bar.style.display='flex';bar.style.gap='0.5rem';bar.style.flexWrap='wrap';
+   submitCase.addEventListener('click',()=>{if(openChoice)void submitChoice(openChoice);});
+   cancelCase.addEventListener('click',()=>{closeBox();void refresh();});
+   box.append(caption,dueLabel,noteLabel,submitCase,cancelCase,inline);
+   panel.append(bar,box);return panel;
+ }
  feed.setAttribute('aria-label','Thông báo nhóm');
  feedStatus.setAttribute('role','status');
  feed.append(make('h3','Thông báo nhóm'),feedStatus,feedList);
@@ -4910,7 +4981,7 @@ window.addEventListener('DOMContentLoaded', () => {
      const items=rows.map(n=>{
        if(!n||typeof n.task_id!=='string'||unique.has(n.task_id)||typeof n.task_title!=='string'||typeof n.group_name!=='string')throw Error('NOTICE_ROW');
        unique.add(n.task_id);
-       return make('li',(n.extension_pending===true?'Đang xin gia hạn: ':n.accepted===true?'Đã xác nhận nhận việc: ':'Giao việc: ')+n.task_title+' · '+n.group_name);
+       return make('li',(n.completed===true?'Đã hoàn thành: ':n.extension_pending===true?'Đang xin gia hạn: ':n.accepted===true?'Đã xác nhận nhận việc: ':'Giao việc: ')+n.task_title+' · '+n.group_name);
      });
      feedList.replaceChildren(...items);
      feedStatus.textContent=items.length?'Chỉ xem':'Không có thông báo giao việc mới.';
@@ -4965,7 +5036,7 @@ window.addEventListener('DOMContentLoaded', () => {
  function exit(){
    active=false; signedPilotReceiver=false;activeConfirm=false;reasonOpen=false;refreshFlight=null;manualEpoch=null;readBtn.disabled=false;readBtn.textContent='Cập nhật trạng thái';expiresAt=0; ++epoch; clearInterval(timer); timer=null;
    window.TW0912CloudSession.logout();clearRoster();feedList.replaceChildren();feedStatus.textContent='';assignPanel.hidden=true;assignForm.reset();assignState.textContent='';assignAttempt=null;submit.disabled=false;
-   output.replaceChildren();stage.classList.add('hidden');form.classList.remove('hidden');
+   caseReceipt.textContent='';caseApprovals.hidden=true;caseApprovals.replaceChildren();output.replaceChildren();stage.classList.add('hidden');form.classList.remove('hidden');
    username.value=''; pin.value=''; updateMode(); username.focus();
  }
  function refresh(force=false){
@@ -4981,8 +5052,18 @@ window.addEventListener('DOMContentLoaded', () => {
  async function loadViews(seq){
    const notices=refreshGroupNotices();
    try{
-     const r=await window.TW0912CloudSession.read();
-     if(seq!==epoch)return;
+     const session=window.TW0912CloudSession;
+     const [r,view]=await Promise.all([session.read(),session.caseView().catch(()=>null)]);
+     if(seq!==epoch||!active)return false;
+     // A poll may already be in flight when the user opens a reason field.
+     if(reasonOpen||activeConfirm)return false;
+     const validView=view?.ok===true&&Array.isArray(view.actions)&&/^[a-f0-9]{32}$/.test(view.rev||'')&&typeof view.task_id==='string';
+     const canOwn=validView&&view.actions.length===3&&ownerActions.every(c=>view.actions.includes(c));
+     const canWork=validView&&view.actions.length===3&&workerActions.every(c=>view.actions.includes(c));
+     caseApprovals.hidden=!canOwn;caseApprovals.replaceChildren();
+     if(canOwn){
+       caseApprovals.append(make('h3','Duyệt yêu cầu gia hạn'),make('p','Hạn đề xuất: '+(view.proposed_due||'')+' · Việc '+view.task_id.slice(-8)),make('p',typeof view.reason==='string'?view.reason:''),renderWorkflow(view,seq));
+     }
      if(r.ok!==true||r.source!=='SUPABASE_PIN_TASKS'||!Array.isArray(r.tasks)){exit();setNotice('Phiên Cloud không còn hợp lệ. Vui lòng đăng nhập lại.');return;}
      const seen=new Set();
      const nodes=r.tasks.map(x=>{
@@ -5053,6 +5134,7 @@ window.addEventListener('DOMContentLoaded', () => {
          });
          li.append(make('p'));li.lastElementChild.append(ok,cue);
        }
+       if(canWork&&x.id===view.task_id&&x.status==='IN_PROGRESS'&&!waitingRenewal)li.append(renderWorkflow(view,seq));
        return li;
      });
      output.replaceChildren(...(nodes.length?nodes:[make('li','Không có công việc được giao cho tài khoản này.')]));
