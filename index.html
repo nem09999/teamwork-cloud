@@ -4852,7 +4852,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if(e!==generation||session!==token)throw Error('CLOUD_SESSION_CHANGED');
     return r;
   }
-  window.TW0912CloudSession=Object.freeze({login,read,members,groupNotices,assignPilot,confirmPilot,replyRetry,caseView:()=>workflow('TW0912_CASE_VIEW'),caseAct:fields=>workflow('TW0912_CASE_ACT',fields),logout});
+  window.TW0912CloudSession=Object.freeze({login,read,members,groupNotices,projects:()=>workflow('TW_CLOUD_PROJECT_CATALOG'),assignPilot,confirmPilot,replyRetry,caseView:()=>workflow('TW0912_CASE_VIEW'),caseAct:fields=>workflow('TW0912_CASE_ACT',fields),logout});
 })();
 (() => {
  'use strict';
@@ -4865,6 +4865,39 @@ window.addEventListener('DOMContentLoaded', () => {
  const rosterBtn=by('twCloudRosterOpen'), rosterPanel=by('twCloudRosterPanel');
  const rosterRows=by('twCloudRosterRows'), rosterStatus=by('twCloudRosterStatus');
  const feed=make('section'), feedList=make('ul'), feedStatus=make('p');
+ const projectsBtn=make('button','Nhóm / Dự án'), projectsPanel=make('section'), projectsList=make('ul'), projectsStatus=make('p');
+ projectsPanel.id='twCloudProjectCatalog';projectsPanel.hidden=true;projectsPanel.setAttribute('aria-label','Danh sách nhóm và dự án');
+ projectsBtn.type='button';projectsBtn.className='btn-secondary';projectsBtn.setAttribute('aria-expanded','false');projectsBtn.setAttribute('aria-controls',projectsPanel.id);
+ projectsStatus.setAttribute('role','status');
+ projectsPanel.append(make('h3','Nhóm / Dự án'),projectsStatus,projectsList);
+ output.after(projectsBtn,projectsPanel);
+ let projectRequest=0;
+ function closeProjects(){
+   ++projectRequest;projectsPanel.hidden=true;projectsPanel.removeAttribute('aria-busy');
+   projectsBtn.setAttribute('aria-expanded','false');projectsList.replaceChildren();projectsStatus.textContent='';
+ }
+ projectsBtn.addEventListener('click',async()=>{
+   if(!active)return;
+   if(!projectsPanel.hidden){closeProjects();return;}
+   if(Date.now()>=expiresAt){exit();setNotice('Phiên Cloud đã hết hạn. Vui lòng đăng nhập lại.');return;}
+   const seq=epoch, request=++projectRequest;
+   const current=()=>active&&seq===epoch&&request===projectRequest;
+   projectsPanel.hidden=false;projectsPanel.setAttribute('aria-busy','true');projectsBtn.setAttribute('aria-expanded','true');
+   projectsStatus.textContent='Đang tải nhóm và dự án…';
+   try{
+     const r=await window.TW0912CloudSession.projects();
+     if(!current())return;
+     if(r?.ok!==true||r.source!=='SUPABASE_PROJECT_CATALOG'||!Array.isArray(r.projects)||r.projects.length>200)throw Error('PROJECTS');
+     const seen=new Set(), nodes=r.projects.map(p=>{
+       if(!p||typeof p.id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(p.id)||seen.has(p.id)||typeof p.name!=='string'||!p.name.trim()||!Number.isSafeInteger(p.participants)||p.participants<0)throw Error('PROJECT');
+       seen.add(p.id);
+       return make('li',p.name+' · '+p.participants+' thành viên');
+     });
+     projectsList.replaceChildren(...nodes);
+     projectsStatus.textContent=nodes.length?'Các nhóm và dự án anh/chị có quyền xem.':'Tài khoản này chưa có nhóm hoặc dự án.';
+   }catch(_){if(current())projectsStatus.textContent='Chưa tải được danh sách. Đóng rồi mở lại Nhóm / Dự án để thử lại.';}
+   finally{if(current())projectsPanel.removeAttribute('aria-busy');}
+ });
  const caseReceipt=make('p'), caseApprovals=make('section');
  caseReceipt.setAttribute('role','status');
  caseApprovals.setAttribute('aria-label','Duyệt gia hạn');
@@ -5136,7 +5169,7 @@ window.addEventListener('DOMContentLoaded', () => {
  }
  function exit(){
    active=false; signedPilotReceiver=false;activeConfirm=false;reasonOpen=false;refreshFlight=null;manualEpoch=null;readBtn.disabled=false;readBtn.textContent='Cập nhật trạng thái';expiresAt=0; ++epoch; clearInterval(timer); timer=null;
-   window.TW0912CloudSession.logout();clearRoster();feedList.replaceChildren();feedStatus.textContent='';assignPanel.hidden=true;assignForm.reset();assignState.textContent='';assignAttempt=null;submit.disabled=false;
+   window.TW0912CloudSession.logout();clearRoster();closeProjects();feedList.replaceChildren();feedStatus.textContent='';assignPanel.hidden=true;assignForm.reset();assignState.textContent='';assignAttempt=null;submit.disabled=false;
    caseReceipt.textContent='';caseApprovals.hidden=true;caseApprovals.replaceChildren();output.replaceChildren();dueOnly=false;applyDueFilter();stage.classList.add('hidden');form.classList.remove('hidden');
    username.value=''; pin.value=''; updateMode(); username.focus();
  }
