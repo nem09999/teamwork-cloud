@@ -5097,7 +5097,13 @@ window.addEventListener('DOMContentLoaded', () => {
          try{waitingRenewal=JSON.parse(x.reply_note.slice(9)).state==='PENDING';}catch(_){}
        }
        const statusText=waitingRenewal?'Chờ phê duyệt gia hạn':(fmt[x.status]||x.status);
-       li.append(make('strong',x.content||'Công việc'),make('p',statusText+(x.due_time?' · Hạn: '+x.due_time:'')),make('small','Mã việc: '+x.id));
+       const statusP=make('p'), statusLabel=make('span',statusText);
+       if(waitingRenewal){
+         statusLabel.style.cssText='display:inline-block;padding:0.18rem 0.48rem;border-radius:0.35rem;background:#fde68a;color:#422006;border:1px solid #ca8a04;font-weight:700';
+       }
+       statusP.append(statusLabel);
+       if(x.due_time)statusP.append(document.createTextNode(' · Hạn: '+x.due_time));
+       li.append(make('strong',x.content||'Công việc'),statusP,make('small','Mã việc: '+x.id));
        if(signedPilotReceiver && x.status==='PENDING' && x.content.startsWith('[TWS-RETEST] ')){
          const bar=make('div'), box=make('div'), cue=make('p'), input=make('textarea');
          bar.setAttribute('data-tw','assignment-actions-v85');
