@@ -4869,6 +4869,48 @@ window.addEventListener('DOMContentLoaded', () => {
  caseReceipt.setAttribute('role','status');
  caseApprovals.setAttribute('aria-label','Duyệt gia hạn');
  caseApprovals.hidden=true;output.before(caseReceipt,caseApprovals);
+ const timeFilter=make('div'), allTasksBtn=make('button','Việc của tôi'), dueTasksBtn=make('button','Việc hôm nay & trễ hạn'), dueEmpty=make('li','Không có việc đến hạn hôm nay hoặc đã quá hạn.');
+ timeFilter.setAttribute('role','group');
+ timeFilter.setAttribute('aria-label','Lọc công việc');
+ timeFilter.style.cssText='display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0;';
+ for(const b of [allTasksBtn,dueTasksBtn]){b.type='button';b.className='btn-secondary';b.setAttribute('aria-controls',output.id);timeFilter.append(b);}
+ dueEmpty.hidden=true;
+ output.before(timeFilter);
+ let dueOnly=false;
+ const activeTaskStates=new Set(['PENDING','NOT_STARTED','IN_PROGRESS','WAITING_REVIEW']);
+ const dueDayFmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'});
+ function taskDueDay(task){
+   const precise=cloudTimeMs(task.due_at);
+   if(Number.isFinite(precise))return dueDayFmt.format(precise);
+   for(const candidate of [task.due_date,task.due_time]){
+     const raw=String(candidate||'').trim();
+     const iso=/^(\d{4}-\d{2}-\d{2})(?:$|T)/.exec(raw);
+     const vn=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(raw);
+     const day=iso?.[1]||(vn?vn[3]+'-'+vn[2]+'-'+vn[1]:'');
+     if(!day)continue;
+     const n=Date.parse(day+'T00:00:00Z');
+     if(Number.isFinite(n)&&new Date(n).toISOString().slice(0,10)===day)return day;
+   }
+   return '';
+ }
+ function applyDueFilter(){
+   const today=dueDayFmt.format(new Date());let count=0;
+   for(const li of output.children){
+     if(li===dueEmpty)continue;
+     const qualifies=li.dataset.cloudOpen==='yes'&&!!li.dataset.cloudDue&&li.dataset.cloudDue<=today;
+     if(qualifies)count++;
+     li.hidden=dueOnly&&!qualifies;
+   }
+   dueEmpty.hidden=!dueOnly||count!==0;
+   allTasksBtn.setAttribute('aria-pressed',String(!dueOnly));dueTasksBtn.setAttribute('aria-pressed',String(dueOnly));
+ }
+ function setDueFilter(next){
+   if(activeConfirm||reasonOpen){state.textContent='Gửi hoặc đóng phần đang mở trước khi đổi bộ lọc.';return;}
+   dueOnly=next;applyDueFilter();
+ }
+ allTasksBtn.addEventListener('click',()=>setDueFilter(false));
+ dueTasksBtn.addEventListener('click',()=>setDueFilter(true));
+ applyDueFilter();
  const workerActions=['COMPLETE','EXTEND','FEEDBACK'], ownerActions=['APPROVE','DENY','RESPOND'];
  const actionDetails={
    COMPLETE:['Hoàn thành công việc','#17623b'],EXTEND:['Gia hạn','#a64600'],FEEDBACK:['Phản hồi khác','#205496'],
@@ -5098,7 +5140,7 @@ window.addEventListener('DOMContentLoaded', () => {
  function exit(){
    active=false; signedPilotReceiver=false;activeConfirm=false;reasonOpen=false;refreshFlight=null;manualEpoch=null;readBtn.disabled=false;readBtn.textContent='Cập nhật trạng thái';expiresAt=0; ++epoch; clearInterval(timer); timer=null;
    window.TW0912CloudSession.logout();clearRoster();feedList.replaceChildren();feedStatus.textContent='';assignPanel.hidden=true;assignForm.reset();assignState.textContent='';assignAttempt=null;submit.disabled=false;
-   caseReceipt.textContent='';caseApprovals.hidden=true;caseApprovals.replaceChildren();output.replaceChildren();stage.classList.add('hidden');form.classList.remove('hidden');
+   caseReceipt.textContent='';caseApprovals.hidden=true;caseApprovals.replaceChildren();output.replaceChildren();dueOnly=false;applyDueFilter();stage.classList.add('hidden');form.classList.remove('hidden');
    username.value=''; pin.value=''; updateMode(); username.focus();
  }
  function refresh(force=false){
@@ -5131,6 +5173,7 @@ window.addEventListener('DOMContentLoaded', () => {
      const nodes=r.tasks.slice().sort((a,b)=>(cloudTimeMs(b?.created_at)||0)-(cloudTimeMs(a?.created_at)||0)).map(x=>{
        if(!x||typeof x.id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(x.id)||typeof x.content!=='string'||typeof x.status!=='string'||seen.has(x.id.toLowerCase()))throw Error('ROW');
        seen.add(x.id.toLowerCase());const li=make('li');
+       li.dataset.cloudDue=taskDueDay(x);li.dataset.cloudOpen=activeTaskStates.has(x.status)?'yes':'no';
        let waitingRenewal=false;
        if(x.status==='IN_PROGRESS'&&typeof x.reply_note==='string'&&x.reply_note.startsWith('TWXN0912|')){
          try{waitingRenewal=JSON.parse(x.reply_note.slice(9)).state==='PENDING';}catch(_){}
@@ -5206,7 +5249,8 @@ window.addEventListener('DOMContentLoaded', () => {
        if(canWork&&x.id===view.task_id&&x.status==='IN_PROGRESS'&&!waitingRenewal)li.append(renderWorkflow(view,seq,x));
        return li;
      });
-     output.replaceChildren(...(nodes.length?nodes:[make('li','Không có công việc được giao cho tài khoản này.')]));
+     output.replaceChildren(...(nodes.length?nodes:[make('li','Không có công việc được giao cho tài khoản này.')]),dueEmpty);
+     applyDueFilter();
      const refreshed=await notices;
      if(seq!==epoch||!active)return false;
      if(manualEpoch!==seq)state.textContent=refreshed?'Dữ liệu TeamWork Cloud':'Đã tải việc, chưa cập nhật được thông báo nhóm.';
