@@ -4838,7 +4838,14 @@ window.addEventListener('DOMContentLoaded', () => {
     if(e!==generation||session!==token)throw Error('CLOUD_SESSION_CHANGED');
     return r;
   }
-  window.TW0912CloudSession=Object.freeze({login,read,members,groupNotices,assignPilot,confirmPilot,logout});
+  async function replyRetry(taskId,choice,note,expectedNote) {
+    if(!session) throw Error('CLOUD_AUTH_REQUIRED');
+    const e=generation, token=session;
+    const r=await call('TW0912_REPLY_RETRY',{session:token,taskId,choice,note,expectedNote});
+    if(e!==generation||session!==token)throw Error('CLOUD_SESSION_CHANGED');
+    return r;
+  }
+  window.TW0912CloudSession=Object.freeze({login,read,members,groupNotices,assignPilot,confirmPilot,replyRetry,logout});
 })();
 (() => {
  'use strict';
@@ -4869,7 +4876,7 @@ window.addEventListener('DOMContentLoaded', () => {
  assignForm.append(tLabel,dLabel,submit);
  assignPanel.append(make('h3','Giao việc'),make('p','[TWS-TEST] Giao việc Phúc Lộc · Phúc Lộc phụ trách chính · user1 chỉ nhận thông báo trong TeamWork.'),assignForm,assignState);
  feed.before(assignPanel);
- let assignAttempt=null, signedPilotReceiver=false, activeConfirm=false;
+ let assignAttempt=null, signedPilotReceiver=false, activeConfirm=false, reasonOpen=false;
  assignForm.addEventListener('submit',async ev=>{
    ev.preventDefault();
    if(!active||assignPanel.hidden||submit.disabled)return;
@@ -4903,7 +4910,7 @@ window.addEventListener('DOMContentLoaded', () => {
      const items=rows.map(n=>{
        if(!n||typeof n.task_id!=='string'||unique.has(n.task_id)||typeof n.task_title!=='string'||typeof n.group_name!=='string')throw Error('NOTICE_ROW');
        unique.add(n.task_id);
-       return make('li','Giao việc: '+n.task_title+' · '+n.group_name);
+       return make('li',(n.accepted===true?'Đã xác nhận nhận việc: ':'Giao việc: ')+n.task_title+' · '+n.group_name);
      });
      feedList.replaceChildren(...items);
      feedStatus.textContent=items.length?'Chỉ xem':'Không có thông báo giao việc mới.';
@@ -4955,13 +4962,13 @@ window.addEventListener('DOMContentLoaded', () => {
    setNotice('');
  }
  function exit(){
-   active=false; signedPilotReceiver=false;activeConfirm=false;expiresAt=0; ++epoch; clearInterval(timer); timer=null;
+   active=false; signedPilotReceiver=false;activeConfirm=false;reasonOpen=false;expiresAt=0; ++epoch; clearInterval(timer); timer=null;
    window.TW0912CloudSession.logout();clearRoster();feedList.replaceChildren();feedStatus.textContent='';assignPanel.hidden=true;assignForm.reset();assignState.textContent='';assignAttempt=null;submit.disabled=false;
    output.replaceChildren();stage.classList.add('hidden');form.classList.remove('hidden');
    username.value=''; pin.value=''; updateMode(); username.focus();
  }
  async function refresh(){
-   if(!active||busy||document.hidden)return;
+   if(!active||busy||activeConfirm||reasonOpen||document.hidden)return;
    if(Date.now()>=expiresAt){exit();setNotice('Phiên Cloud đã hết hạn. Vui lòng đăng nhập lại.');return;}
    busy=true; const seq=epoch;
    void refreshGroupNotices();
@@ -4974,8 +4981,43 @@ window.addEventListener('DOMContentLoaded', () => {
        if(!x||typeof x.id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(x.id)||typeof x.content!=='string'||typeof x.status!=='string'||seen.has(x.id.toLowerCase()))throw Error('ROW');
        seen.add(x.id.toLowerCase());const li=make('li');
        li.append(make('strong',x.content||'Công việc'),make('p',(fmt[x.status]||x.status)+(x.due_time?' · Hạn: '+x.due_time:'')),make('small','Mã việc: '+x.id));
-       if(signedPilotReceiver && x.status==='PENDING' &&
-          (x.id==='15a8e478-522f-4567-94a8-2b2c48fc3afe'||x.content.startsWith('[TWS-RETEST] '))){
+       if(signedPilotReceiver && x.status==='PENDING' && x.content.startsWith('[TWS-RETEST] ')){
+         const bar=make('div'), box=make('div'), cue=make('p'), input=make('textarea');
+         bar.setAttribute('data-tw','assignment-actions-v85');
+         box.hidden=true; cue.setAttribute('role','status');
+         input.maxLength=500; input.rows=3; input.setAttribute('aria-label','Nhập lý do hoặc phản hồi');
+         const action=(label,cls)=>{const el=make('button',label);el.type='button';el.className=cls;return el;};
+         const accept=action('Xác nhận','btn-primary'), reject=action('Từ chối','btn-secondary');
+         const other=action('Lý do khác','btn-secondary'), send=action('Gửi phản hồi','btn-primary'), cancel=action('Quay lại','btn-secondary');
+         const buttons=[accept,reject,other,send,cancel];
+         const closeReason=()=>{box.hidden=true;reasonOpen=false;accept.disabled=reject.disabled=false;};
+         const submitReply=async choice=>{
+           if(!active||activeConfirm||seq!==epoch)return;
+           if(Date.now()>=expiresAt){exit();setNotice('Phiên Cloud đã hết hạn. Vui lòng đăng nhập lại.');return;}
+           const note=choice==='OTHER'?input.value.trim():null;
+           if(choice==='OTHER'&&!note){cue.textContent='Anh nhập lý do trước khi gửi.';input.focus();return;}
+           activeConfirm=true;buttons.forEach(b=>b.disabled=true);cue.textContent='Đang gửi…';
+           let reread=false;
+           try{
+             const ans=await window.TW0912CloudSession.replyRetry(x.id,choice,note,typeof x.reply_note==='string'?x.reply_note:null);
+             if(!active||seq!==epoch)return;
+             const wanted={ACCEPT:'IN_PROGRESS',REJECT:'REJECTED',OTHER:'PENDING'}[choice];
+             if(ans.ok===true&&ans.task_id===x.id&&ans.status===wanted){
+               closeReason();reread=true;
+             }else if(ans.error==='CONFIRM_STATE_CHANGED'){
+               closeReason();reread=true;
+             }else cue.textContent='Chưa ghi nhận được. Vui lòng thử lại.';
+           }catch(_){if(active&&seq===epoch)cue.textContent='Chưa có biên nhận. Kiểm tra trạng thái trước khi thử lại.';}
+           finally{if(seq===epoch){activeConfirm=false;buttons.forEach(b=>b.disabled=false);if(reread)void refresh();}}
+         };
+         accept.addEventListener('click',()=>void submitReply('ACCEPT'));
+         reject.addEventListener('click',()=>{if(window.confirm('Từ chối công việc này?'))void submitReply('REJECT');});
+         other.addEventListener('click',()=>{box.hidden=false;reasonOpen=true;accept.disabled=reject.disabled=true;input.focus();});
+         send.addEventListener('click',()=>void submitReply('OTHER'));cancel.addEventListener('click',closeReason);
+         bar.append(accept,reject,other);box.append(input,send,cancel);li.append(bar,box,cue);
+         if(typeof x.reply_note==='string'&&x.reply_note.startsWith('[TeamWork] Phản hồi: '))li.append(make('p','Đã lưu phản hồi.'));
+       }
+       if(signedPilotReceiver && x.status==='PENDING' && x.id==='15a8e478-522f-4567-94a8-2b2c48fc3afe'){
          const ok=make('button','Xác nhận'), cue=make('span');
          ok.type='button';ok.className='btn-primary';cue.setAttribute('role','status');
          ok.addEventListener('click',async()=>{
@@ -4998,7 +5040,7 @@ window.addEventListener('DOMContentLoaded', () => {
        return li;
      });
      output.replaceChildren(...(nodes.length?nodes:[make('li','Không có công việc được giao cho tài khoản này.')]));
-     state.textContent='Dữ liệu Supabase · chỉ xem';
+     state.textContent='Dữ liệu TeamWork Cloud';
    }catch(_){
      if(seq===epoch){output.replaceChildren();state.textContent='Chưa đọc được dữ liệu. Bấm Cập nhật để thử lại.';}
    }finally{busy=false;}
