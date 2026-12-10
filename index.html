@@ -4905,8 +4905,14 @@ window.addEventListener('DOMContentLoaded', () => {
    function openBox(c){
      if(activeConfirm||reasonOpen||seq!==epoch)return;
      openChoice=c;caption.textContent=actionDetails[c][0];
-     dueLabel.hidden=c!=='EXTEND';submitCase.textContent=c==='EXTEND'?'Gửi yêu cầu gia hạn':'Gửi phản hồi';
+     dueLabel.hidden=c!=='EXTEND';noteLabel.hidden=c==='COMPLETE';
+     submitCase.textContent=c==='COMPLETE'?'Xác nhận hoàn thành':c==='EXTEND'?'Gửi yêu cầu gia hạn':'Gửi phản hồi';
      box.hidden=false;reasonOpen=true;
+     if(c==='COMPLETE'){
+       inline.textContent='Xác nhận đã hoàn thành công việc này?';
+       submitCase.focus();
+       return;
+     }
      if(c==='EXTEND'){
        const today=vnDay(new Date()),old=currentDue();
        due.min=addDays(old>today?old:today,1);due.max=addDays(today,365);
@@ -4937,7 +4943,8 @@ window.addEventListener('DOMContentLoaded', () => {
      const b=btn(...actionDetails[c]);btns.push(b);
      b.addEventListener('click',async()=>{
        if(reasonOpen||activeConfirm||window.TWDialog._resolve)return;
-       if(c==='COMPLETE'||c==='APPROVE'){
+       if(c==='COMPLETE'){openBox(c);return;}
+       if(c==='APPROVE'){
          const day=displayCloudDate(v.proposed_due), approval=c==='APPROVE';
          const ok=await window.TWDialog.confirm(approval?'Phê duyệt gia hạn':'Hoàn thành công việc',approval?(day?'Xác nhận phê duyệt gia hạn đến ngày '+day+'?':'Xác nhận phê duyệt hạn đã đề xuất?'):'Xác nhận đã hoàn thành công việc?',approval?'Phê duyệt':'Hoàn thành');
          if(ok&&active&&seq===epoch)void submitChoice(c);
@@ -5076,7 +5083,7 @@ window.addEventListener('DOMContentLoaded', () => {
      if(active&&seq===epoch)rosterStatus.textContent='Không xem được danh sách. Kiểm tra phiên Admin rồi thử lại.';
    } finally {if(seq===epoch)rosterBtn.disabled=false;}
  }
- const fmt={PENDING:'Chờ xác nhận',IN_PROGRESS:'Đang thực hiện',WAITING_REVIEW:'Chờ duyệt hoàn thành',REJECTED:'Đã từ chối',COMPLETED:'Đã hoàn thành'};
+ const fmt={PENDING:'Chờ xác nhận',IN_PROGRESS:'Đang thực hiện',WAITING_REVIEW:'Chờ duyệt hoàn thành',REJECTED:'Đã từ chối',COMPLETED:'Đã hoàn thành',DONE:'Đã hoàn thành'};
  let active=false, timer=null, expiresAt=0, busy=false, epoch=0;
  function setNotice(msg){notice.textContent=msg;notice.classList.toggle('hidden',!msg);}
  function updateMode(){
