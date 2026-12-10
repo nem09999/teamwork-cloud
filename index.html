@@ -340,6 +340,18 @@
 #twCloudProfileHint{font-size:.90rem;margin:0}
 @media(max-width:1040px){#twCloudMenuGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:550px){#twCloudMenuGrid{grid-template-columns:minmax(0,1fr)} #twCloudHeader .tw-cloud-room-label{display:none} #twCloudQuick{width:100%}}
+#twCloudFeatureDialog{width:min(92vw,700px);color:var(--text-main);background:var(--bg-panel);border:1px solid #806043;border-radius:16px;padding:20px}
+#twCloudFeatureDialog::backdrop{background:#050404ac}
+#twCloudFeatureDialog .tw-preview-fields{display:grid;gap:12px;margin:16px 0}
+#twCloudFeatureDialog label{display:grid;gap:5px}
+#twCloudChatGrid{display:grid;grid-template-columns:minmax(180px,22fr) minmax(260px,52fr) minmax(180px,26fr);min-height:440px;margin:16px 0}
+#twCloudChatGrid>section{min-width:0;border:1px solid #59483b;padding:14px;background:#222122}
+#twCloudChatGrid>section:nth-child(2){background:#171617}
+#twCloudChatGrid nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+#twCloudChatGrid textarea{box-sizing:border-box;min-height:42px;width:100%}
+#twCloudChatGrid .tw-chat-stack{display:flex;flex-direction:column}
+#twCloudChatGrid .tw-chat-compose{margin-top:auto;display:flex;gap:8px;padding-top:16px}
+@media(max-width:735px){#twCloudChatGrid{grid-template-columns:minmax(0,1fr)} #twCloudChatGrid>section:nth-child(2){min-height:225px}}
 </style>
 </head>
 <body>
@@ -392,6 +404,21 @@
  </section>
  <nav id="twCloudNav" aria-label="Điều hướng TeamWork" hidden></nav>
  <div id="twCloudMenuGrid" aria-label="Các nhóm chức năng"></div>
+ <div id="twCloudChatGrid" hidden aria-label="Không gian Chat">
+   <section id="twCloudChatLeft"><h2>Nhóm / Dự án</h2><div id="twCloudChatGroups"></div>
+   <h3>Tin nhắn riêng (1-1)</h3><p>Chưa nối danh sách hội thoại riêng.</p></section>
+   <section class="tw-chat-stack"><h2>Phòng Điều Hành Chung</h2><div id="twCloudChatFeed"></div>
+   <div class="tw-chat-compose"><textarea aria-label="Nhập nội dung trao đổi" disabled placeholder="Nhập nội dung trao đổi hoặc link hồ sơ"></textarea><button type="button" class="btn-primary" disabled>Gửi</button></div></section>
+   <section><nav aria-label="Tài nguyên dự án">
+     <button type="button" class="btn-secondary" id="twCloudChatChecklist" aria-pressed="true">Checklist</button>
+     <button type="button" class="btn-secondary" id="twCloudChatFiles" aria-pressed="false">File</button>
+   </nav><div id="twCloudChatResource"></div></section>
+ </div>
+ <dialog id="twCloudFeatureDialog" aria-labelledby="twCloudFeatureTitle">
+   <h2 id="twCloudFeatureTitle"></h2><p>Chức năng đang được nối. Chưa thể lưu, gửi hoặc thực thi tại đây.</p>
+   <div class="tw-preview-fields" id="twCloudFeatureFields"></div>
+   <button type="button" class="btn-secondary" id="twCloudFeatureClose">Đóng</button>
+ </dialog>
  <p id="twCloudReadStatus" role="status"></p>
  <ul id="twCloudTaskRows"></ul>
         <section id="twCloudRosterPanel" class="hidden" aria-label="Danh sách thành viên">
@@ -5120,6 +5147,39 @@ window.addEventListener('DOMContentLoaded', () => {
    feed.hidden=!feed.hidden;noticeToggle.setAttribute('aria-expanded',String(!feed.hidden));
  });
  const menuGrid=by('twCloudMenuGrid');
+ const preview=by('twCloudFeatureDialog'), previewTitle=by('twCloudFeatureTitle'), previewFields=by('twCloudFeatureFields');
+ const fieldsByName={
+  'Giao việc':['Tên công việc','Người phụ trách','Nhóm / Dự án','Hạn hoàn thành','Nội dung'],
+  'Trình phê duyệt':['Tên tờ trình','Người duyệt','Nội dung','Tệp đính kèm'],
+  'Tờ trình chờ tôi duyệt':['Nhóm / Dự án','Trạng thái duyệt'],
+  'Thêm Nhóm / Dự án':['Tên Nhóm / Dự án','Mô tả','Thành viên'],
+  'Cấu hình Nhóm / Dự án':['Nhóm / Dự án','Tên hiển thị','Thành viên'],
+  'Chốt lịch họp & giao việc sau họp':['Tên cuộc họp','Ngày giờ','Thành viên','Nội dung họp'],
+  'Lịch họp & nhắc hẹn':['Ngày bắt đầu','Ngày kết thúc'],
+  'Báo cáo tiến độ & xuất tệp':['Nhóm / Dự án','Kỳ báo cáo','Định dạng tệp'],
+  'Kho hồ sơ các dự án':['Nhóm / Dự án','Loại hồ sơ'],
+  'Gửi tài liệu cho nhiều người':['Người nhận','Tiêu đề','Tệp đính kèm'],
+  'Nhân sự & phân quyền':['Thành viên','Vai trò','Quyền nhóm'],
+  'Sao lưu, phục hồi & lập lịch':['Loại sao lưu','Thời điểm','Tệp sao lưu'],
+  'Báo cáo Telegram tổng hợp':['Nhóm / Dự án','Kỳ báo cáo'],
+  'Nhật ký kiểm toán':['Từ ngày','Đến ngày','Loại hoạt động'],
+  'Nhật ký giao việc':['Nhóm / Dự án','Công việc','Mốc thời gian'],
+  'Thiết lập hồ sơ cá nhân':['Tên đầy đủ','Tên hiển thị'],
+  'Liên kết Telegram & Số điện thoại':['Số điện thoại','Trạng thái liên kết'],
+  'Checklist':['Nhóm / Dự án','Trạng thái'],
+  'Tin nhắn nhóm':['Nhóm / Dự án'],
+  'Tin nhắn riêng':['Người nhận']
+ };
+ function openPreview(name){
+   if(!active)return;
+   previewTitle.textContent=name;previewFields.replaceChildren();
+   for(const caption of fieldsByName[name]??[]){
+     const label=make('label',caption), inp=make('input');
+     inp.type='text';inp.disabled=true;label.append(inp);previewFields.append(label);
+   }
+   if(!preview.open)preview.showModal();
+ }
+ by('twCloudFeatureClose').addEventListener('click',()=>preview.close());
  function addMenu(id,title,entries){
    const box=make('section'), h=make('h3',title), items=make('ul'), jump=make('button',title);
    box.id='twCloudMenu-'+id;box.tabIndex=-1;box.className='tw3-card';
@@ -5129,9 +5189,10 @@ window.addEventListener('DOMContentLoaded', () => {
    for(const entry of entries){
      const li=make('li');
      if(typeof entry==='string'){
-       li.className='tw-menu-pending';
-       const badge=make('small','Đang hoàn thiện');badge.className='tw-menu-state';
-       li.append(make('span',entry),badge);
+       const btn=make('button'),badge=make('small','Đang hoàn thiện');
+       btn.type='button';btn.className='tw-menu-pending';btn.setAttribute('aria-haspopup','dialog');
+       badge.className='tw-menu-state';badge.setAttribute('aria-hidden','true');
+       btn.append(make('span',entry),badge);btn.addEventListener('click',()=>openPreview(entry));li.append(btn);
      }else li.append(entry);
      items.append(li);
    }
@@ -5145,7 +5206,7 @@ window.addEventListener('DOMContentLoaded', () => {
  });
  const gAssign=make('button','Giao việc'), gApproval=make('button','Trình phê duyệt'), profileQuick=make('button','Tài khoản');
  for(const b of [gAssign,gApproval,profileQuick]){b.type='button';b.className='btn-secondary';}
- gAssign.className='btn-primary';gAssign.setAttribute('aria-disabled','true');
+ gAssign.className='btn-primary';gAssign.setAttribute('aria-haspopup','dialog');
  const waitingNotice=make('p','');waitingNotice.setAttribute('role','status');waitingNotice.id='twCloudProfileHint';
  cloudNav.after(waitingNotice);
  const quick=by('twCloudQuick'), more=make('button','⋮');
@@ -5170,14 +5231,43 @@ window.addEventListener('DOMContentLoaded', () => {
  function revealExtra(box){
    extra.hidden=false;box.focus();
  }
+ const chatGrid=by('twCloudChatGrid'), chatGroups=by('twCloudChatGroups'), chatFeed=by('twCloudChatFeed');
+ const chatRoot=projectsPanel.parentElement, feedRoot=feed.parentElement;
+ const projAnchor=make('span'), feedAnchor=make('span');projAnchor.hidden=true;feedAnchor.hidden=true;
+ projectsPanel.before(projAnchor);feed.before(feedAnchor);
+ const checklist=by('twCloudChatChecklist'), files=by('twCloudChatFiles'), resource=by('twCloudChatResource');
+ function renderResource(showFiles){
+   checklist.setAttribute('aria-pressed',String(!showFiles));files.setAttribute('aria-pressed',String(showFiles));
+   resource.replaceChildren();
+   if(showFiles){
+     const drive=make('button','Mở thư mục Drive TeamWork'), upload=make('button','Tải lên tệp / hồ sơ');
+     drive.type=upload.type='button';drive.disabled=upload.disabled=true;
+     resource.append(drive,upload,make('h3','Kho hồ sơ trình duyệt'),make('p','Chưa nối kho hồ sơ cho nhóm này.'));
+   }else{
+     const label=make('label','Ẩn việc đã hoàn tất'), toggle=make('input');
+     toggle.type='checkbox';toggle.disabled=true;label.prepend(toggle);
+     resource.append(label,make('p','Chưa nối Checklist cho nhóm này.'));
+   }
+ }
+ checklist.addEventListener('click',()=>renderResource(false));files.addEventListener('click',()=>renderResource(true));
+ renderResource(false);
  function switchCloudTab(tab){
    const isChat=tab==='chat';
    by('twCloudHomeTab').setAttribute('aria-pressed',String(!isChat));
    by('twCloudChatTab').setAttribute('aria-pressed',String(isChat));
    by('twCloudHero').hidden=isChat;menuGrid.hidden=isChat;extra.hidden=!isChat;
    workMenu.box.hidden=isChat;chatMenu.box.hidden=!isChat;profileMenu.box.hidden=isChat;
+   chatGrid.hidden=!isChat;
    feed.hidden=!isChat;noticeToggle.setAttribute('aria-expanded',String(isChat));
-   if(isChat){showTaskPanel(false);chatMenu.box.focus();}
+   if(isChat){
+     extra.hidden=true;showTaskPanel(false);
+     chatGroups.append(projectsPanel);chatFeed.append(feed);
+     if(projectsPanel.hidden&&active)projectsBtn.click();
+   }else{
+     if(projAnchor.parentElement===chatRoot)projAnchor.after(projectsPanel);
+     if(feedAnchor.parentElement===feedRoot)feedAnchor.after(feed);
+     closeProjects();
+   }
  }
  by('twCloudHomeTab').addEventListener('click',()=>switchCloudTab('home'));
  for(const x of ['twCloudChatTab','twCloudHeroChat'])by(x).addEventListener('click',()=>switchCloudTab('chat'));
@@ -5189,11 +5279,11 @@ window.addEventListener('DOMContentLoaded', () => {
    x.addEventListener('click',()=>{if(x===chatMenu.jump){switchCloudTab('chat');return;}switchCloudTab('home');revealExtra(box);});
  }
  profileQuick.addEventListener('click',()=>{switchCloudTab('home');revealExtra(profileMenu.box);});
- gAssign.addEventListener('click',()=>{if(active)waitingNotice.textContent='Giao việc đang được nối vào màn hình chính.';});
+ gAssign.addEventListener('click',()=>openPreview('Giao việc'));
  gApproval.addEventListener('click',()=>{
    if(!active)return;
    if(!caseApprovals.hidden){switchCloudTab('home');showTaskPanel(true);caseApprovals.scrollIntoView({block:'nearest'});}
-   else waitingNotice.textContent='Không có tờ trình khả dụng để mở.';
+   else openPreview('Trình phê duyệt');
  });
  allTasksBtn.setAttribute('aria-controls',workPanel.id);
  allTasksBtn.setAttribute('aria-expanded','false');
@@ -5317,7 +5407,7 @@ window.addEventListener('DOMContentLoaded', () => {
    setNotice('');
  }
  function exit(){
-   overview.hidden=true;showAdminMenu(false);switchCloudTab('home');waitingNotice.textContent='';loginScreen.classList.remove('hidden');showTaskPanel(false);workSummary.textContent='';feed.hidden=true;noticeToggle.setAttribute('aria-expanded','false');
+   if(preview.open)preview.close();overview.hidden=true;showAdminMenu(false);switchCloudTab('home');waitingNotice.textContent='';loginScreen.classList.remove('hidden');showTaskPanel(false);workSummary.textContent='';feed.hidden=true;noticeToggle.setAttribute('aria-expanded','false');
    loadingAccount=null;active=false; signedPilotReceiver=false;activeConfirm=false;reasonOpen=false;refreshFlight=null;manualEpoch=null;readBtn.disabled=false;readBtn.textContent='Cập nhật trạng thái';expiresAt=0; ++epoch; clearInterval(timer); timer=null;
    document.getElementById('twCloudInstallLogin').hidden=false;
    const pwaCloudHelp=document.getElementById('twPwaCloudHelp');pwaCloudHelp.textContent='';pwaCloudHelp.hidden=true;
