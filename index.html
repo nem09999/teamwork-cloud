@@ -5184,7 +5184,8 @@ window.addEventListener('DOMContentLoaded', () => {
          statusLabel.style.cssText='display:inline-block;padding:0.18rem 0.48rem;border-radius:0.35rem;background:#fde68a;color:#422006;border:1px solid #ca8a04;font-weight:700';
        }
        statusP.append(statusLabel);
-       const deadline=cloudDueLabel(x);if(deadline)statusP.append(document.createTextNode(' · Hạn: '+deadline));
+       const started=cloudTimeLabel(x.start_at);if(started)statusP.append(document.createTextNode(' · Bắt đầu: '+started));
+       const deadline=cloudDueLabel(x);if(deadline)statusP.append(document.createTextNode(' · Kết thúc: '+deadline));
        const assigned=cloudTimeLabel(x.created_at);if(assigned)statusP.append(document.createTextNode(' · Giao lúc: '+assigned));
        li.append(make('strong',x.content||'Công việc'),statusP,make('small','Mã việc: '+x.id));
        if(signedPilotReceiver && x.status==='PENDING' && x.content.startsWith('[TWS-RETEST] ')){
