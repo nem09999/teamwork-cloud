@@ -3147,7 +3147,7 @@ function restoreFromJsonFile() {
  TWDialog.alert('Phục hồi dữ liệu (Restore)', 'Phục hồi dữ liệu thành công.');
  closeDynamicModal();
  } catch (err) {
- TWDialog.alert('Phục hồi dữ liệu (Restore)', 'Tệp sao lưu không hợp lệ: ' + err);
+ TWDialog.alert('Phục hồi dữ liệu (Restore)', 'Tệp sao lưu không hợp lệ hoặc không đọc được. Kiểm tra tệp rồi thử lại.');
  }
  };
  reader.readAsText(file);
@@ -4822,7 +4822,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const r=await call('TW0912_READ_GROUP_NOTICES',{session:token});
     if(e!==generation || session!==token || r.ok!==true || r.source!=='SUPABASE_GROUP_NOTICES'
       || !Array.isArray(r.notices) || r.notices.length>30) throw Error('CLOUD_GROUP_NOTICES_UNAVAILABLE');
-    return r.notices;
+    return {notices:r.notices,events:Array.isArray(r.events)&&r.events.length<=60?r.events:[]};
   }
   async function assignPilot(fields) {
     if(!session) throw Error('CLOUD_AUTH_REQUIRED');
@@ -4874,6 +4874,7 @@ window.addEventListener('DOMContentLoaded', () => {
    COMPLETE:['Hoàn thành công việc','#17623b'],EXTEND:['Gia hạn','#205496'],FEEDBACK:['Phản hồi khác','#205496'],
    APPROVE:['Phê duyệt','#17623b'],DENY:['Từ chối','#a12d39'],RESPOND:['Phản hồi khác','#205496']
  };
+ const displayCloudDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v.split('-').reverse().join('/'):typeof v==='string'&&/^\d{2}\/\d{2}\/\d{4}$/.test(v)?v:'';
  function renderWorkflow(v,seq){
    const panel=make('div'),bar=make('div'),box=make('fieldset'),note=make('textarea'),due=make('input'),caption=make('legend'),inline=make('p');
    box.hidden=true;due.type='date';due.required=true;note.rows=3;note.maxLength=1000;note.required=true;
@@ -4917,10 +4918,13 @@ window.addEventListener('DOMContentLoaded', () => {
    for(const c of v.actions){
      if(!Object.prototype.hasOwnProperty.call(actionDetails,c))continue;
      const b=btn(...actionDetails[c]);btns.push(b);
-     b.addEventListener('click',()=>{
-       if(reasonOpen||activeConfirm)return;
-       if(c==='COMPLETE'||c==='APPROVE'){if(window.confirm(c==='COMPLETE'?'Xác nhận đã hoàn thành công việc?':'Phê duyệt hạn mới '+(v.proposed_due||'đã đề xuất')+'?'))void submitChoice(c);}
-       else openBox(c);
+     b.addEventListener('click',async()=>{
+       if(reasonOpen||activeConfirm||window.TWDialog._resolve)return;
+       if(c==='COMPLETE'||c==='APPROVE'){
+         const day=displayCloudDate(v.proposed_due), approval=c==='APPROVE';
+         const ok=await window.TWDialog.confirm(approval?'Phê duyệt gia hạn':'Hoàn thành công việc',approval?(day?'Xác nhận phê duyệt gia hạn đến ngày '+day+'?':'Xác nhận phê duyệt hạn đã đề xuất?'):'Xác nhận đã hoàn thành công việc?',approval?'Phê duyệt':'Hoàn thành');
+         if(ok&&active&&seq===epoch)void submitChoice(c);
+       }else openBox(c);
      });bar.append(b);
    }
    bar.style.display='flex';bar.style.gap='0.5rem';bar.style.flexWrap='wrap';
@@ -4975,20 +4979,31 @@ window.addEventListener('DOMContentLoaded', () => {
    if(!active||noticeEpoch===epoch)return false;
    const e=epoch; noticeEpoch=e;
    try{
-     const rows=await window.TW0912CloudSession.groupNotices();
+     const {notices:rows,events}=await window.TW0912CloudSession.groupNotices();
      if(!active||e!==epoch||Date.now()>=expiresAt)return false;
-     const unique=new Set();
-     const items=rows.map(n=>{
+     const uniqueEvents=new Set(), tasksWithEvents=new Set(), unique=new Set(), timeline=[];
+     const formatAt=s=>{const d=new Date(s);return Number.isFinite(d.getTime())?d.toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';};
+     const texts={REQUESTED:(name,day)=>'Dự án “'+name+'” đang xin gia hạn đến ngày '+day+'.',APPROVED:(name,day)=>'Dự án “'+name+'” đã được phê duyệt gia hạn đến ngày '+day+'.',REJECTED:(name,day)=>'Yêu cầu gia hạn đến ngày '+day+' của dự án “'+name+'” đã bị từ chối.',RESPONDED:(name,day)=>'Dự án “'+name+'” đã nhận phản hồi về yêu cầu gia hạn đến ngày '+day+'.'};
+     for(const n of events){
+       if(!n||typeof n.event_id!=='string'||uniqueEvents.has(n.event_id)||typeof n.task_id!=='string'||typeof n.task_title!=='string'||typeof n.group_name!=='string'||!Object.hasOwn(texts,n.kind))continue;
+       const day=displayCloudDate(n.due_date), when=formatAt(n.sent_at);
+       if(!day||!when)continue;
+       uniqueEvents.add(n.event_id);tasksWithEvents.add(n.task_id);
+       const li=make('li',texts[n.kind](n.group_name,day));
+       const meta=make('small',n.task_title+' · '+when);meta.style.display='block';li.append(meta);
+       timeline.push(li);
+     }
+     for(const n of rows){
        if(!n||typeof n.task_id!=='string'||unique.has(n.task_id)||typeof n.task_title!=='string'||typeof n.group_name!=='string')throw Error('NOTICE_ROW');
        unique.add(n.task_id);
-       const date=v=>typeof v==='string'&&/^\d{2}\/\d{2}\/\d{4}$/.test(v)?v:'';
-       const approved=date(n.extension_approved_until), current=date(n.extension_current_until);
-       const context=n.task_title+' · '+n.group_name;
-       if(n.completed===true)return make('li','Đã hoàn thành: '+context);
-       if(n.extension_pending===true)return make('li','Đang xin gia hạn: '+context+(current?' · Hạn hiện tại: '+current:''));
-       if(approved)return make('li','Đã được phê duyệt gia hạn dự án đến ngày '+approved+' · '+context);
-       return make('li',(n.accepted===true?'Đã xác nhận nhận việc: ':'Giao việc: ')+context);
-     });
+       const context=n.task_title+' · '+n.group_name, approved=displayCloudDate(n.extension_approved_until), current=displayCloudDate(n.extension_current_until);
+       if(!tasksWithEvents.has(n.task_id)){
+         if(n.extension_pending===true)timeline.push(make('li','Dự án “'+n.group_name+'” đang xin gia hạn'+(current?' · Hạn hiện tại: '+current:'')+' · '+n.task_title));
+         else if(approved)timeline.push(make('li',texts.APPROVED(n.group_name,approved)+' · '+n.task_title));
+       }
+       timeline.push(make('li',(n.completed===true?'Đã hoàn thành: ':n.accepted===true?'Đã xác nhận nhận việc: ':'Giao việc: ')+context));
+     }
+     const items=timeline;
      feedList.replaceChildren(...items);
      feedStatus.textContent=items.length?'Chỉ xem':'Không có thông báo giao việc mới.';
      return true;
@@ -5068,7 +5083,7 @@ window.addEventListener('DOMContentLoaded', () => {
      const canWork=validView&&view.actions.length===3&&workerActions.every(c=>view.actions.includes(c));
      caseApprovals.hidden=!canOwn;caseApprovals.replaceChildren();
      if(canOwn){
-       caseApprovals.append(make('h3','Duyệt yêu cầu gia hạn'),make('p','Hạn đề xuất: '+(view.proposed_due||'')+' · Việc '+view.task_id.slice(-8)),make('p',typeof view.reason==='string'?view.reason:''),renderWorkflow(view,seq));
+       caseApprovals.append(make('h3','Duyệt yêu cầu gia hạn'),make('p','Hạn đề xuất: '+(displayCloudDate(view.proposed_due)||'Chưa rõ')+' · Việc '+view.task_id.slice(-8)),make('p',typeof view.reason==='string'?view.reason:''),renderWorkflow(view,seq));
      }
      if(r.ok!==true||r.source!=='SUPABASE_PIN_TASKS'||!Array.isArray(r.tasks)){exit();setNotice('Phiên Cloud không còn hợp lệ. Vui lòng đăng nhập lại.');return;}
      const seen=new Set();
@@ -5114,7 +5129,7 @@ window.addEventListener('DOMContentLoaded', () => {
            finally{if(seq===epoch){activeConfirm=false;buttons.forEach(b=>b.disabled=false);if(reread)void refresh();}}
          };
          accept.addEventListener('click',()=>void submitReply('ACCEPT'));
-         reject.addEventListener('click',()=>{if(window.confirm('Từ chối công việc này?'))void submitReply('REJECT');});
+         reject.addEventListener('click',async()=>{if(window.TWDialog._resolve)return;if(await window.TWDialog.confirm('Từ chối công việc','Anh/chị có chắc muốn từ chối công việc này?','Từ chối',true))void submitReply('REJECT');});
          other.addEventListener('click',()=>{box.hidden=false;reasonOpen=true;accept.disabled=reject.disabled=true;input.focus();});
          send.addEventListener('click',()=>void submitReply('OTHER'));cancel.addEventListener('click',closeReason);
          bar.append(accept,reject,other);box.append(input,send,cancel);li.append(bar,box,cue);
