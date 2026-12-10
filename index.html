@@ -4949,8 +4949,9 @@ window.addEventListener('DOMContentLoaded', () => {
  const submit=make('button','Giao lại và gửi Telegram');submit.type='submit';
  assignForm.style.display='grid';assignForm.style.gap='0.65rem';
  assignForm.append(tLabel,dLabel,submit);
- assignPanel.append(make('h3','Giao việc'),make('p','[TWS-TEST] Giao việc Phúc Lộc · Phúc Lộc phụ trách chính · user1 chỉ nhận thông báo trong TeamWork.'),assignForm,assignState);
+ assignPanel.append(make('h3','Giao việc'),make('p','[TWS-TEST] Giao việc Phúc Lộc · Phúc Lộc phụ trách chính · user1 chỉ nhận thông báo, không có nút xử lý.'),assignForm,assignState);
  feed.before(assignPanel);
+ const approvedCaseB='2e31d847-5c93-466a-b2bf-01309112eeca';
  let assignAttempt=null, signedPilotReceiver=false, activeConfirm=false, reasonOpen=false;
  assignForm.addEventListener('submit',async ev=>{
    ev.preventDefault();
@@ -4959,7 +4960,7 @@ window.addEventListener('DOMContentLoaded', () => {
    const raw=ttl.value.trim(), end=due.value, e=epoch;
    if(!raw||!end)return;
    const title='[TWS-RETEST] '+raw;
-   if(!assignAttempt||assignAttempt.title!==title||assignAttempt.due!==end) assignAttempt={title,due:end,requestId:crypto.randomUUID()};
+   if(!assignAttempt||assignAttempt.title!==title||assignAttempt.due!==end) assignAttempt={title,due:end,requestId:approvedCaseB};
    submit.disabled=true;assignState.textContent='Đang giao việc…';
    try{
      const r=await window.TW0912CloudSession.assignPilot(assignAttempt);
@@ -5003,7 +5004,13 @@ window.addEventListener('DOMContentLoaded', () => {
          if(n.extension_pending===true)timeline.push(make('li','Dự án “'+n.group_name+'” đang xin gia hạn'+(current?' · Hạn hiện tại: '+current:'')+' · '+n.task_title));
          else if(approved)timeline.push(make('li',texts.APPROVED(n.group_name,approved)+' · '+n.task_title));
        }
-       timeline.push(make('li',(n.completed===true&&!completedEvents.has(n.task_id)?'Đã hoàn thành: ':n.accepted===true?'Đã xác nhận nhận việc: ':'Giao việc: ')+context));
+       if(n.task_id===approvedCaseB){
+         timeline.push(make('li','Giao việc: '+context));
+         if(n.accepted===true)timeline.push(make('li','Đã xác nhận nhận việc: '+context));
+         if(n.completed===true&&!completedEvents.has(n.task_id))timeline.push(make('li','Đã hoàn thành: '+context));
+       }else{
+         timeline.push(make('li',(n.completed===true&&!completedEvents.has(n.task_id)?'Đã hoàn thành: ':n.accepted===true?'Đã xác nhận nhận việc: ':'Giao việc: ')+context));
+       }
      }
      const items=timeline;
      feedList.replaceChildren(...items);
