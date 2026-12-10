@@ -5153,6 +5153,58 @@ window.addEventListener('DOMContentLoaded', () => {
    feed.hidden=!feed.hidden;noticeToggle.setAttribute('aria-expanded',String(!feed.hidden));
  });
  const menuGrid=by('twCloudMenuGrid');
+ const digestProject=(()=>{
+// Read-only draft. No sending, telemetry, storage, hidden recipients, or browser-supplied chat ID.
+const statuses={
+  done:new Set(['DONE','COMPLETED']),
+  waiting:new Set(['WAITING_REVIEW','PENDING_APPROVAL']),
+  open:new Set(['PENDING','PENDING_CONFIRM','NOT_STARTED','IN_PROGRESS']),
+  closed:new Set(['REJECTED','CANCELLED','CANCELED'])
+};
+const dayFormatter=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'});
+const vn=new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'});
+function dueDay(t){
+  for(const raw of [t.due_at,t.due_date,t.due_time]){
+    if(typeof raw!=='string')continue;
+    const v=raw.trim();const iso=/^(\d{4}-\d\d-\d\d)$/.exec(v), local=/^(\d\d)\/(\d\d)\/(\d{4})$/.exec(v);
+    const d=iso?.[1]||(local?local[3]+'-'+local[2]+'-'+local[1]:'');
+    if(d){const ms=Date.parse(d+'T00:00:00Z');if(Number.isFinite(ms)&&new Date(ms).toISOString().slice(0,10)===d)return d;continue;}
+    if(/^\d{4}-\d\d-\d\dT.+(?:Z|[+-]\d\d:\d\d)$/.test(v)&&Number.isFinite(Date.parse(v)))return dayFormatter.format(new Date(v));
+  }
+  return null;
+}
+function prepareTelegramDigest(response, now=new Date()){
+  if(response?.ok!==true||response.source!=='SUPABASE_PIN_TASKS'||!Array.isArray(response.tasks)||!Number.isFinite(now.getTime()))return null;
+  const seen=new Set(), c={total:0,done:0,waiting:0,open:0,overdue:0,cancelled:0,other:0};
+  const today=dayFormatter.format(now);
+  for(const t of response.tasks){
+    if(!t||typeof t.id!=='string'||!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(t.id)||typeof t.status!=='string'||seen.has(t.id.toLowerCase()))return null;
+    seen.add(t.id.toLowerCase());c.total++;
+    let pendingExtension=false;
+    if(t.status==='IN_PROGRESS'&&typeof t.reply_note==='string'&&t.reply_note.startsWith('TWXN0912|')){
+      try {pendingExtension=JSON.parse(t.reply_note.slice(9)).state==='PENDING';}catch(_){}
+    }
+    if(statuses.done.has(t.status))c.done++;
+    else if(statuses.waiting.has(t.status)||pendingExtension)c.waiting++;
+    else if(statuses.open.has(t.status))c.open++;
+    else if(statuses.closed.has(t.status))c.cancelled++;
+    else c.other++;
+    const due=dueDay(t);
+    if((statuses.open.has(t.status)||statuses.waiting.has(t.status))&&due&&due<today)c.overdue++;
+  }
+  const date=vn.format(now);
+  const content=[
+    'TEAMWORK · BÁO CÁO CÔNG VIỆC '+date,
+    'Phạm vi: các công việc tài khoản đang đăng nhập được phép xem, không phải toàn hệ thống.',
+    'Tổng: '+c.total+' | Đã hoàn thành: '+c.done+' | Chờ phê duyệt: '+c.waiting,
+    'Đang mở: '+c.open+' | Quá hạn chưa hoàn tất: '+c.overdue,
+    'Đã từ chối/hủy: '+c.cancelled+' | Trạng thái khác: '+c.other
+  ].join('\n');
+  return Object.freeze({counts:Object.freeze(c),content});
+}
+
+return prepareTelegramDigest;})();
+ let digestSnapshot=null;
  const preview=by('twCloudFeatureDialog'), previewTitle=by('twCloudFeatureTitle'), previewFields=by('twCloudFeatureFields');
  const approvalDialog=by('twCloudApprovalDialog'), approvalFields=by('twCloudApprovalFields'), approvalEmpty=by('twCloudApprovalEmpty');
  const receiptOrigin=make('span'), approvalsOrigin=make('span');
@@ -5205,6 +5257,24 @@ window.addEventListener('DOMContentLoaded', () => {
    if(!active)return;
    if(name==='Tờ trình chờ tôi duyệt'||name==='Trình phê duyệt'){openApprovalInbox();return;}
    previewTitle.textContent=name;previewFields.replaceChildren();
+   if(name==='Báo cáo Telegram tổng hợp'){
+     if(adminMenu.box.hidden)return;
+     const projection=(digestSnapshot&&Date.now()-digestSnapshot.checkedAt<60000)?digestProject(digestSnapshot.response):null;
+     if(!projection)previewFields.append(make('p','Chưa có dữ liệu mới để xem trước. Đóng hộp, bấm Cập nhật trạng thái rồi mở lại.'));
+     else{
+       const area=make('textarea');area.value=projection.content;area.readOnly=true;area.rows=7;
+       area.setAttribute('aria-label','Xem trước nội dung Telegram');
+       const copy=make('button','Sao chép'), send=make('button','Gửi qua Telegram'), result=make('p');
+       copy.type=send.type='button';send.disabled=true;result.setAttribute('role','status');
+       copy.addEventListener('click',async()=>{
+         try{await navigator.clipboard.writeText(area.value);result.textContent='Đã sao chép.';}
+         catch(_){area.focus();area.select();result.textContent='Chọn và sao chép nội dung từ ô xem trước.';}
+       });
+       previewFields.append(area,copy,send,result);
+     }
+     if(!preview.open)preview.showModal();
+     return;
+   }
    for(const caption of fieldsByName[name]??[]){
      const label=make('label',caption), inp=make('input');
      inp.type='text';inp.disabled=true;label.append(inp);previewFields.append(label);
@@ -5435,7 +5505,7 @@ window.addEventListener('DOMContentLoaded', () => {
    setNotice('');
  }
  function exit(){
-   if(preview.open)preview.close();if(approvalDialog.open){approvalDialog.close();restoreApprovalNodes();}overview.hidden=true;showAdminMenu(false);switchCloudTab('home');waitingNotice.textContent='';loginScreen.classList.remove('hidden');showTaskPanel(false);workSummary.textContent='';feed.hidden=true;noticeToggle.setAttribute('aria-expanded','false');
+   digestSnapshot=null;if(preview.open)preview.close();if(approvalDialog.open){approvalDialog.close();restoreApprovalNodes();}overview.hidden=true;showAdminMenu(false);switchCloudTab('home');waitingNotice.textContent='';loginScreen.classList.remove('hidden');showTaskPanel(false);workSummary.textContent='';feed.hidden=true;noticeToggle.setAttribute('aria-expanded','false');
    loadingAccount=null;active=false; signedPilotReceiver=false;activeConfirm=false;reasonOpen=false;refreshFlight=null;manualEpoch=null;readBtn.disabled=false;readBtn.textContent='Cập nhật trạng thái';expiresAt=0; ++epoch; clearInterval(timer); timer=null;
    document.getElementById('twCloudInstallLogin').hidden=false;
    const pwaCloudHelp=document.getElementById('twPwaCloudHelp');pwaCloudHelp.textContent='';pwaCloudHelp.hidden=true;
@@ -5566,6 +5636,7 @@ window.addEventListener('DOMContentLoaded', () => {
        if(canWork&&x.id===view.task_id&&x.status==='IN_PROGRESS'&&!waitingRenewal)li.append(renderWorkflow(view,seq,x));
        return li;
      });
+     digestSnapshot={response:r,checkedAt:Date.now()};
      output.replaceChildren(...(nodes.length?nodes:[make('li','Không có công việc được giao cho tài khoản này.')]),dueEmpty);
      if(overviewMode==='summary'){
        const open=nodes.filter(x=>x.dataset.cloudOpen==='yes');
