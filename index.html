@@ -4899,13 +4899,13 @@ window.addEventListener('DOMContentLoaded', () => {
    }catch(_){if(active&&e===epoch)assignState.textContent='Chưa có biên nhận. Thử lại với cùng nội dung để tránh tạo trùng.';}
    finally{if(e===epoch)submit.disabled=false;}
  });
- let noticeEpoch=null;
+ let noticeEpoch=null, refreshFlight=null, manualEpoch=null;
  async function refreshGroupNotices(){
-   if(!active||document.hidden||noticeEpoch===epoch)return;
+   if(!active||noticeEpoch===epoch)return false;
    const e=epoch; noticeEpoch=e;
    try{
      const rows=await window.TW0912CloudSession.groupNotices();
-     if(!active||e!==epoch||Date.now()>=expiresAt)return;
+     if(!active||e!==epoch||Date.now()>=expiresAt)return false;
      const unique=new Set();
      const items=rows.map(n=>{
        if(!n||typeof n.task_id!=='string'||unique.has(n.task_id)||typeof n.task_title!=='string'||typeof n.group_name!=='string')throw Error('NOTICE_ROW');
@@ -4914,11 +4914,12 @@ window.addEventListener('DOMContentLoaded', () => {
      });
      feedList.replaceChildren(...items);
      feedStatus.textContent=items.length?'Chỉ xem':'Không có thông báo giao việc mới.';
+     return true;
    }catch(_){
      if(active&&e===epoch){
-       feedList.replaceChildren();
-       feedStatus.textContent='Chưa đọc được thông báo nhóm. Bấm Cập nhật trạng thái để thử lại.';
+       feedStatus.textContent='Chưa cập nhật được thông báo nhóm. Bấm Cập nhật trạng thái để thử lại.';
      }
+     return false;
    }finally{if(noticeEpoch===e)noticeEpoch=null;}
  }
  const syncKeyboard=()=>{pin.inputMode='text';};
@@ -4962,16 +4963,23 @@ window.addEventListener('DOMContentLoaded', () => {
    setNotice('');
  }
  function exit(){
-   active=false; signedPilotReceiver=false;activeConfirm=false;reasonOpen=false;expiresAt=0; ++epoch; clearInterval(timer); timer=null;
+   active=false; signedPilotReceiver=false;activeConfirm=false;reasonOpen=false;refreshFlight=null;manualEpoch=null;readBtn.disabled=false;readBtn.textContent='Cập nhật trạng thái';expiresAt=0; ++epoch; clearInterval(timer); timer=null;
    window.TW0912CloudSession.logout();clearRoster();feedList.replaceChildren();feedStatus.textContent='';assignPanel.hidden=true;assignForm.reset();assignState.textContent='';assignAttempt=null;submit.disabled=false;
    output.replaceChildren();stage.classList.add('hidden');form.classList.remove('hidden');
    username.value=''; pin.value=''; updateMode(); username.focus();
  }
- async function refresh(){
-   if(!active||busy||activeConfirm||reasonOpen||document.hidden)return;
-   if(Date.now()>=expiresAt){exit();setNotice('Phiên Cloud đã hết hạn. Vui lòng đăng nhập lại.');return;}
-   busy=true; const seq=epoch;
-   void refreshGroupNotices();
+ function refresh(force=false){
+   if(!active||activeConfirm||reasonOpen||(!force&&(document.hidden||manualEpoch===epoch)))return Promise.resolve(false);
+   if(Date.now()>=expiresAt){exit();setNotice('Phiên Cloud đã hết hạn. Vui lòng đăng nhập lại.');return Promise.resolve(false);}
+   if(refreshFlight)return refreshFlight;
+   const seq=epoch;
+   const flight=loadViews(seq);
+   refreshFlight=flight;
+   void flight.finally(()=>{if(refreshFlight===flight)refreshFlight=null;});
+   return flight;
+ }
+ async function loadViews(seq){
+   const notices=refreshGroupNotices();
    try{
      const r=await window.TW0912CloudSession.read();
      if(seq!==epoch)return;
@@ -5040,10 +5048,31 @@ window.addEventListener('DOMContentLoaded', () => {
        return li;
      });
      output.replaceChildren(...(nodes.length?nodes:[make('li','Không có công việc được giao cho tài khoản này.')]));
-     state.textContent='Dữ liệu TeamWork Cloud';
+     const refreshed=await notices;
+     if(seq!==epoch||!active)return false;
+     if(manualEpoch!==seq)state.textContent=refreshed?'Dữ liệu TeamWork Cloud':'Đã tải việc, chưa cập nhật được thông báo nhóm.';
+     return refreshed;
    }catch(_){
-     if(seq===epoch){output.replaceChildren();state.textContent='Chưa đọc được dữ liệu. Bấm Cập nhật để thử lại.';}
-   }finally{busy=false;}
+     if(seq===epoch&&manualEpoch!==seq)state.textContent='Chưa cập nhật được dữ liệu. Bấm Cập nhật trạng thái để thử lại.';
+     return false;
+   }finally{await notices;}
+ }
+ async function manualRefresh(){
+   if(!active||manualEpoch===epoch)return;
+   if(reasonOpen||activeConfirm){state.textContent='Gửi hoặc đóng phần phản hồi trước khi cập nhật.';return;}
+   const current=epoch;manualEpoch=current;
+   readBtn.disabled=true;readBtn.textContent='Đang cập nhật…';
+   state.textContent='Đang đọc lại công việc và thông báo nhóm…';
+   try{
+     const previous=refreshFlight;
+     if(previous)await previous;
+     if(!active||current!==epoch)return;
+     const ok=await refresh(true);
+     if(!active||current!==epoch)return;
+     state.textContent=ok?'Đã cập nhật công việc và thông báo lúc '+new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date()):'Chưa cập nhật đủ công việc và thông báo. Bấm để thử lại, không cần đăng xuất.';
+   }finally{
+     if(current===epoch){manualEpoch=null;readBtn.disabled=false;readBtn.textContent='Cập nhật trạng thái';}
+   }
  }
  form.addEventListener('submit',async e=>{
    e.preventDefault(); if(busy||active)return;
@@ -5064,7 +5093,7 @@ window.addEventListener('DOMContentLoaded', () => {
    }catch(_){if(seq===epoch)setNotice('Không kết nối được máy chủ Cloud. Vui lòng thử lại.');}
    finally {busy=false;loginBtn.disabled=mode.disabled=false;if(seq===epoch&&active)void refresh();}
  });
- mode.addEventListener('change',updateMode);username.addEventListener('input',syncKeyboard);readBtn.addEventListener('click',refresh);exitBtn.addEventListener('click',exit);rosterBtn.addEventListener('click',openRoster);
+ mode.addEventListener('change',updateMode);username.addEventListener('input',syncKeyboard);readBtn.addEventListener('click',()=>void manualRefresh());exitBtn.addEventListener('click',exit);rosterBtn.addEventListener('click',openRoster);
  document.addEventListener('visibilitychange',()=>{if(active)void refresh();});
  updateMode();
 })();
