@@ -4871,7 +4871,7 @@ window.addEventListener('DOMContentLoaded', () => {
  caseApprovals.hidden=true;output.before(caseReceipt,caseApprovals);
  const workerActions=['COMPLETE','EXTEND','FEEDBACK'], ownerActions=['APPROVE','DENY','RESPOND'];
  const actionDetails={
-   COMPLETE:['Hoàn thành công việc','#17623b'],EXTEND:['Gia hạn','#205496'],FEEDBACK:['Phản hồi khác','#205496'],
+   COMPLETE:['Hoàn thành công việc','#17623b'],EXTEND:['Gia hạn','#a64600'],FEEDBACK:['Phản hồi khác','#205496'],
    APPROVE:['Phê duyệt','#17623b'],DENY:['Từ chối','#a12d39'],RESPOND:['Phản hồi khác','#205496']
  };
  const displayCloudDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v.split('-').reverse().join('/'):typeof v==='string'&&/^\d{2}\/\d{2}\/\d{4}$/.test(v)?v:'';
@@ -4975,6 +4975,10 @@ window.addEventListener('DOMContentLoaded', () => {
    }catch(_){if(active&&e===epoch)assignState.textContent='Chưa có biên nhận. Thử lại với cùng nội dung để tránh tạo trùng.';}
    finally{if(e===epoch)submit.disabled=false;}
  });
+ const cloudTimeMs=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}.*(?:Z|[+-]\d{2}(?::?\d{2})?)$/i.test(value)?Date.parse(value):NaN;
+ const cloudTimeFmt=new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+ const cloudTimeLabel=value=>{const n=cloudTimeMs(value);return Number.isFinite(n)?cloudTimeFmt.format(n):'';};
+ const cloudDueLabel=x=>{const precise=cloudTimeLabel(x.due_at);if(precise)return precise;const raw=String(x.due_time||'');const t=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})(?::\d{2})?$/.exec(raw);return t?t[4]+' · '+t[3]+'/'+t[2]+'/'+t[1]:(displayCloudDate(raw)||raw);};
  let noticeEpoch=null, refreshFlight=null, manualEpoch=null;
  async function refreshGroupNotices(){
    if(!active||noticeEpoch===epoch)return false;
@@ -4982,39 +4986,43 @@ window.addEventListener('DOMContentLoaded', () => {
    try{
      const {notices:rows,events}=await window.TW0912CloudSession.groupNotices();
      if(!active||e!==epoch||Date.now()>=expiresAt)return false;
-     const uniqueEvents=new Set(), tasksWithEvents=new Set(), completedEvents=new Set(), unique=new Set(), timeline=[];
-     const formatAt=s=>{const d=new Date(s);return Number.isFinite(d.getTime())?d.toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';};
+     const uniqueEvents=new Set(), renewalRows=new Set(), completedRows=new Set(), unique=new Set(), timeline=[];
+     const rank={ASSIGNED:0,ACCEPTED:1,REQUESTED:2,APPROVED:3,REJECTED:3,RESPONDED:3,COMPLETION_SUBMITTED:4,COMPLETED:5};
+     const put=(kind, id, text, detail, at)=>{
+       const ms=cloudTimeMs(at), li=make('li',text), when=cloudTimeLabel(at);
+       const meta=make('small',[detail,when||'Chưa có mốc giờ xác nhận'].filter(Boolean).join(' · ')); meta.style.display='block';li.append(meta);
+       timeline.push({ms,kind,id,node:li});
+     };
      const texts={REQUESTED:(name,day)=>'Dự án “'+name+'” đang xin gia hạn đến ngày '+day+'.',APPROVED:(name,day)=>'Dự án “'+name+'” đã được phê duyệt gia hạn đến ngày '+day+'.',REJECTED:(name,day)=>'Yêu cầu gia hạn đến ngày '+day+' của dự án “'+name+'” đã bị từ chối.',RESPONDED:(name,day)=>'Dự án “'+name+'” đã nhận phản hồi về yêu cầu gia hạn đến ngày '+day+'.',COMPLETION_SUBMITTED:(name)=>'Công việc thuộc dự án “'+name+'” đã được báo hoàn thành, đang chờ duyệt.',COMPLETED:(name)=>'Công việc thuộc dự án “'+name+'” đã hoàn thành.'};
+     const indexed=new Map(rows.filter(n=>n&&typeof n.task_id==='string').map(n=>[n.task_id,n]));
      for(const n of events){
        if(!n||typeof n.event_id!=='string'||uniqueEvents.has(n.event_id)||typeof n.task_id!=='string'||typeof n.task_title!=='string'||typeof n.group_name!=='string'||!Object.hasOwn(texts,n.kind))continue;
-       const completion=n.kind==='COMPLETION_SUBMITTED'||n.kind==='COMPLETED';
-       const day=displayCloudDate(n.due_date), when=n.sent_at?formatAt(n.sent_at):'';
-       if(!completion&&(!day||!when))continue;
+       const completion=n.kind==='COMPLETION_SUBMITTED'||n.kind==='COMPLETED', day=displayCloudDate(n.due_date);
+       if(!completion&&!day)continue;
        uniqueEvents.add(n.event_id);
-       if(completion)completedEvents.add(n.task_id);else tasksWithEvents.add(n.task_id);
-       const li=make('li',texts[n.kind](n.group_name,day));
-       const meta=make('small',n.task_title+(when?' · '+when:''));meta.style.display='block';li.append(meta);
-       timeline.push(li);
+       if(completion)completedRows.add(n.task_id);else renewalRows.add(n.task_id);
+       const actual=n.sent_at||(n.kind==='COMPLETED'?indexed.get(n.task_id)?.completed_at:null);
+       put(n.kind,n.event_id,texts[n.kind](n.group_name,day),n.task_title,actual);
      }
      for(const n of rows){
        if(!n||typeof n.task_id!=='string'||unique.has(n.task_id)||typeof n.task_title!=='string'||typeof n.group_name!=='string')throw Error('NOTICE_ROW');
        unique.add(n.task_id);
-       const context=n.task_title+' · '+n.group_name, approved=displayCloudDate(n.extension_approved_until), current=displayCloudDate(n.extension_current_until);
-       if(!tasksWithEvents.has(n.task_id)){
-         if(n.extension_pending===true)timeline.push(make('li','Dự án “'+n.group_name+'” đang xin gia hạn'+(current?' · Hạn hiện tại: '+current:'')+' · '+n.task_title));
-         else if(approved)timeline.push(make('li',texts.APPROVED(n.group_name,approved)+' · '+n.task_title));
+       const detail=n.task_title+' · '+n.group_name, approved=displayCloudDate(n.extension_approved_until), current=displayCloudDate(n.extension_current_until);
+       put('ASSIGNED',n.task_id+':new','Giao việc: '+n.task_title,n.group_name,n.sent_at);
+       if(n.accepted===true)put('ACCEPTED',n.task_id+':accepted','Đã xác nhận nhận việc: '+n.task_title,n.group_name,n.confirmed_at);
+       if(!renewalRows.has(n.task_id)){
+         if(n.extension_pending===true)put('REQUESTED',n.task_id+':requested','Dự án “'+n.group_name+'” đang xin gia hạn'+(current?' · Hạn hiện tại: '+current:''),n.task_title,null);
+         else if(approved)put('APPROVED',n.task_id+':approved',texts.APPROVED(n.group_name,approved),n.task_title,null);
        }
-       if(n.task_id===approvedCaseB){
-         timeline.push(make('li','Giao việc: '+context));
-         if(n.accepted===true)timeline.push(make('li','Đã xác nhận nhận việc: '+context));
-         if(n.completed===true&&!completedEvents.has(n.task_id))timeline.push(make('li','Đã hoàn thành: '+context));
-       }else{
-         timeline.push(make('li',(n.completed===true&&!completedEvents.has(n.task_id)?'Đã hoàn thành: ':n.accepted===true?'Đã xác nhận nhận việc: ':'Giao việc: ')+context));
-       }
+       if(n.completed===true&&!completedRows.has(n.task_id))put('COMPLETED',n.task_id+':completed','Đã hoàn thành: '+n.task_title,n.group_name,n.completed_at);
      }
-     const items=timeline;
+     const items=timeline.sort((a,b)=>{
+       const at=Number.isFinite(a.ms),bt=Number.isFinite(b.ms);
+       if(at!==bt)return at?-1:1;
+       return (at?b.ms-a.ms:0)||(rank[b.kind]-rank[a.kind])||a.id.localeCompare(b.id);
+     }).map(m=>m.node);
      feedList.replaceChildren(...items);
-     feedStatus.textContent=items.length?'Chỉ xem':'Không có thông báo giao việc mới.';
+     feedStatus.textContent=items.length?'Chỉ xem · mới nhất trước':'Không có thông báo giao việc mới.';
      return true;
    }catch(_){
      if(active&&e===epoch){
@@ -5096,7 +5104,7 @@ window.addEventListener('DOMContentLoaded', () => {
      }
      if(r.ok!==true||r.source!=='SUPABASE_PIN_TASKS'||!Array.isArray(r.tasks)){exit();setNotice('Phiên Cloud không còn hợp lệ. Vui lòng đăng nhập lại.');return;}
      const seen=new Set();
-     const nodes=r.tasks.map(x=>{
+     const nodes=r.tasks.slice().sort((a,b)=>(cloudTimeMs(b?.created_at)||0)-(cloudTimeMs(a?.created_at)||0)).map(x=>{
        if(!x||typeof x.id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(x.id)||typeof x.content!=='string'||typeof x.status!=='string'||seen.has(x.id.toLowerCase()))throw Error('ROW');
        seen.add(x.id.toLowerCase());const li=make('li');
        let waitingRenewal=false;
@@ -5109,7 +5117,8 @@ window.addEventListener('DOMContentLoaded', () => {
          statusLabel.style.cssText='display:inline-block;padding:0.18rem 0.48rem;border-radius:0.35rem;background:#fde68a;color:#422006;border:1px solid #ca8a04;font-weight:700';
        }
        statusP.append(statusLabel);
-       if(x.due_time)statusP.append(document.createTextNode(' · Hạn: '+x.due_time));
+       const deadline=cloudDueLabel(x);if(deadline)statusP.append(document.createTextNode(' · Hạn: '+deadline));
+       const assigned=cloudTimeLabel(x.created_at);if(assigned)statusP.append(document.createTextNode(' · Giao lúc: '+assigned));
        li.append(make('strong',x.content||'Công việc'),statusP,make('small','Mã việc: '+x.id));
        if(signedPilotReceiver && x.status==='PENDING' && x.content.startsWith('[TWS-RETEST] ')){
          const bar=make('div'), box=make('div'), cue=make('p'), input=make('textarea');
