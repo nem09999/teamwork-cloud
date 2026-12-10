@@ -334,6 +334,10 @@
  <button type="button" id="twMainForgot" class="btn-secondary" onclick="openForgotPinView()">Quên PIN</button>
  </div>
  </form>
+ <div id="twCloudInstallLogin">
+   <button type="button" class="btn-secondary" onclick="triggerInstallPwaApp('twPwaLoginHelp')" aria-controls="twPwaLoginHelp">Cài ứng dụng TeamWork</button>
+   <p id="twPwaLoginHelp" role="status" hidden></p>
+ </div>
  <section id="twCloudReadStage" class="hidden" aria-label="Công việc Cloud">
  <h3>Công việc Cloud</h3><p id="twCloudReadStatus" role="status"></p>
  <ul id="twCloudTaskRows"></ul>
@@ -342,6 +346,8 @@
           <p id="twCloudRosterStatus" role="status"></p>
           <ul id="twCloudRosterRows"></ul>
         </section>
+ <button type="button" class="btn-secondary" id="twCloudPwaInstall" onclick="triggerInstallPwaApp('twPwaCloudHelp')" aria-controls="twPwaCloudHelp">Cài ứng dụng TeamWork</button>
+ <p id="twPwaCloudHelp" role="status" hidden></p>
  <button type="button" class="btn-secondary" id="twCloudReadRefresh">Cập nhật trạng thái</button>
  <button type="button" class="btn-secondary hidden" id="twCloudRosterOpen" aria-controls="twCloudRosterPanel" aria-expanded="false">Thành viên</button>
           <button type="button" class="btn-secondary" id="twCloudReadLogout">Đăng xuất</button>
@@ -4532,15 +4538,29 @@ window.addEventListener('beforeinstallprompt', (e) => {
  e.preventDefault();
  deferredPwaPrompt = e;
 });
-async function triggerInstallPwaApp() {
+async function triggerInstallPwaApp(helpId) {
  closeLeftSystemDrawer();
- if (deferredPwaPrompt) {
- deferredPwaPrompt.prompt();
- await deferredPwaPrompt.userChoice;
- deferredPwaPrompt = null;
- return;
+ const help=helpId?document.getElementById(helpId):null;
+ const instructions='Chrome/Edge trên máy tính: mở menu ⋮ rồi chọn cài trang dưới dạng ứng dụng. iPhone: trong Safari, bấm Chia sẻ → Thêm vào màn hình chính. Android: trong Chrome, mở menu ⋮ → Cài đặt ứng dụng.';
+ function explain(msg) {
+   if(help){help.hidden=false;help.textContent=msg;}
+   else TWDialog.alert('Cài ứng dụng TeamWork',msg);
  }
- TWDialog.alert('Cài đặt ứng dụng TW TeamWork ra màn hình chính', 'Để cài đặt TW TeamWork ra màn hình chính với logo TW xanh lá đậm:\n• Trên Chrome / Edge (máy tính): bấm biểu tượng Cài đặt ở cuối thanh địa chỉ (hoặc menu ⋮ → Lưu và chia sẻ → Cài đặt trang dưới dạng ứng dụng).\n• Trên iPhone (Safari): bấm nút Chia sẻ → Thêm vào màn hình chính.\n• Trên Android (Chrome): bấm menu ⋮ → Cài đặt ứng dụng / Thêm vào màn hình chính.');
+ if(window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true){
+   explain('TeamWork đang mở dưới dạng ứng dụng đã cài.');
+   return;
+ }
+ const prompt=deferredPwaPrompt;
+ if(prompt){
+   deferredPwaPrompt=null;
+   try{
+     await prompt.prompt();
+     const picked=await prompt.userChoice;
+     explain(picked?.outcome==='accepted'?'Đã chọn cài TeamWork. Hãy mở ứng dụng từ biểu tượng trên máy.':'Anh/chị đã đóng lời mời cài TeamWork. Có thể cài lại từ menu trình duyệt.');
+     return;
+   }catch(_){}
+ }
+ explain(instructions);
 }
 
 function renderChannelResources() {
@@ -5169,6 +5189,8 @@ window.addEventListener('DOMContentLoaded', () => {
  }
  function exit(){
    active=false; signedPilotReceiver=false;activeConfirm=false;reasonOpen=false;refreshFlight=null;manualEpoch=null;readBtn.disabled=false;readBtn.textContent='Cập nhật trạng thái';expiresAt=0; ++epoch; clearInterval(timer); timer=null;
+   document.getElementById('twCloudInstallLogin').hidden=false;
+   const pwaCloudHelp=document.getElementById('twPwaCloudHelp');pwaCloudHelp.textContent='';pwaCloudHelp.hidden=true;
    window.TW0912CloudSession.logout();clearRoster();closeProjects();feedList.replaceChildren();feedStatus.textContent='';assignPanel.hidden=true;assignForm.reset();assignState.textContent='';assignAttempt=null;submit.disabled=false;
    caseReceipt.textContent='';caseApprovals.hidden=true;caseApprovals.replaceChildren();output.replaceChildren();dueOnly=false;applyDueFilter();stage.classList.add('hidden');form.classList.remove('hidden');
    username.value=''; pin.value=''; updateMode(); username.focus();
@@ -5329,6 +5351,7 @@ window.addEventListener('DOMContentLoaded', () => {
      if(seq!==epoch)return;
      if(!ok){setNotice('Không xác thực được tài khoản Cloud. Không tự chuyển sang bản trên máy.');return;}
      active=true;expiresAt=Date.now()+1800000;setNotice('');form.classList.add('hidden');stage.classList.remove('hidden');
+     document.getElementById('twCloudInstallLogin').hidden=true;
      rosterBtn.classList.toggle('hidden',!admin);
      assignPanel.hidden=!admin;
      signedPilotReceiver=name.toLowerCase()==='ploc';

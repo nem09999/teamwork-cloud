@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "TW TeamWork",
+  "short_name": "TeamWork",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0b5d3b",
+  "icons": [
+    {"src":"tw_logo_192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"tw_logo_512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  ]
+}
