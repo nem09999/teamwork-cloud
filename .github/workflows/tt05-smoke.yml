@@ -1,0 +1,52 @@
+name: TeamWork integration smoke
+on:
+  push:
+    branches: ['integration/tt05-03c-20261211']
+    paths: ['index.html', '.github/workflows/tt05-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Parse HTML and check inline JavaScript syntax
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import subprocess, tempfile
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.active = None
+                  self.scripts = []
+              def handle_starttag(self, tag, attrs):
+                  if tag == 'script':
+                      a = dict(attrs)
+                      kind = a.get('type', '').lower()
+                      self.active = [] if 'src' not in a and kind in ('', 'module', 'text/javascript', 'application/javascript') else None
+                      self.module = kind == 'module'
+              def handle_data(self, data):
+                  if self.active is not None:
+                      self.active.append(data)
+              def handle_endtag(self, tag):
+                  if tag == 'script' and self.active is not None:
+                      self.scripts.append((''.join(self.active), self.module))
+                      self.active = None
+          p = Scripts()
+          p.feed(Path('index.html').read_text(encoding='utf-8'))
+          assert p.scripts, 'No inline JavaScript found'
+          with tempfile.TemporaryDirectory() as d:
+              for i, (script, module) in enumerate(p.scripts):
+                  f = Path(d) / (str(i) + ('.mjs' if module else '.js'))
+                  f.write_text(script, encoding='utf-8')
+                  subprocess.run(['node', '--check', str(f)], check=True)
+          print(f'{len(p.scripts)} inline JavaScript blocks checked; syntax only')
+          PY
+      - name: Record candidate digest
+        run: sha256sum index.html
